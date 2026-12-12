@@ -6,7 +6,7 @@ import './maps3.js';
 import './aurora.js';
 import { gp } from './gp.js';
 import { modelGeometry, play, playAt, meow, purr, pop, setUnder, ambience, chime, splashSfx, chirp, thunder, boing, keyboardTune } from './assets.js';
-import { CatAvatar, HandPool, EMOTES, AGE_EYE } from './cat.js';
+import { CatAvatar, HandPool, EMOTES, AGE_EYE, allowedSkin } from './cat.js';
 import { FX, LabelBatch } from './fx.js';
 import { Sky } from './sky.js';
 import { perf } from './perf.js';
@@ -89,6 +89,13 @@ export const G = {
 
   // ================= carregamento de mapa =================
   travel(id) { if (this.pending || (!MAPS[id] && id !== 'custom' && id !== 'home') || (id === this.mapId && id !== 'home')) return; this.pending = id; this.fade = 0.001; play('portal', 0.6); },
+  peerSkin(id, meta) {
+    const wanted = meta.look && meta.look.skin;
+    if (!wanted) return '';
+    if (meta.admin && !admin.ids.has(id)) admin.refreshIds();
+    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id));
+    return wanted;
+  },
   practiceEvent(ev) {
     if (this.pending || !ev.challenge) return;
     const map = ev.maps[0];
@@ -248,8 +255,8 @@ export const G = {
   // ================= eventos de rede e de jogo =================
   _bindEvents() {
     on('questReady', () => this._npcMarks()); on('inv', () => { if (this.npcs.length) this._npcMarks(); });
-    on('peerJoin', (id, meta) => { if (!meta || this.remotes.has(id) || admin.banned.has(id)) return; if (meta.look && (meta.level | 0) < 100) meta.look.angel = 0; /* banidos ficam invisíveis */ meta.name = cleanName(meta.name); const av = new CatAvatar(meta.look, (admin.ids.has(id) ? '👑 ' : '') + (meta.name || 'Gato'), { sub: 'Nv ' + (meta.level || 1) + ' · ' + (jobs.sub(meta) || titleFor(meta.level || 1)), tagColor: this._tagColor(id, meta) }); av.root.visible = false; this.scene.add(av.root); const r = { id, av, meta, has: false, x: 0, y: 0, z: 0, yaw: 0, hy: 0, hp: 0, h: [0, 0.6, -0.4, 0, 0.6, -0.4], flags: 1, life: 100, px: 0, pz: 0, hit: [0, 0], patT: 0 }; this.remotes.set(id, r); if (meta.sid) this.sids[meta.sid] = r; this._remoteHeld(r); setTimeout(() => this.props.forEach((p) => { if (p.owner === net.id) net.send('prop', { id: p.id, k: p.k, x: p.x, y: p.y, z: p.z, ry: p.ry }); }), 1500); emit('toast', meta.name + (this.mapId === 'home' && home.mine() ? ' veio te visitar! 🏠' : ' entrou'), '#bfe6ff'); if (home.mine()) setTimeout(() => home.share(), 1200); emit('players'); });
-    on('peerMeta', (id, meta) => { const r = this.remotes.get(id); if (!r || !meta) return; if (meta.look && (meta.level | 0) < 100) meta.look.angel = 0; meta.name = cleanName(meta.name); if (JSON.stringify(meta.look) !== JSON.stringify(r.meta.look)) r.av.setLook(meta.look); r.meta = meta; this._remoteHeld(r); r.av.tagColor = this._tagColor(id, meta); r.av.setName((admin.ids.has(id) ? '👑 ' : '') + (meta.name || 'Gato'), 'Nv ' + (meta.level || 1) + ' · ' + (jobs.sub(meta) || titleFor(meta.level || 1))); if (meta.sid) this.sids[meta.sid] = r; emit('players'); });
+    on('peerJoin', (id, meta) => { if (!meta || this.remotes.has(id) || admin.banned.has(id)) return; const skinRequested = this.peerSkin(id, meta); if (meta.look && (meta.level | 0) < 100) meta.look.angel = 0; /* banidos ficam invisíveis */ meta.name = cleanName(meta.name); const av = new CatAvatar(meta.look, (admin.ids.has(id) ? '👑 ' : '') + (meta.name || 'Gato'), { sub: 'Nv ' + (meta.level || 1) + ' · ' + (jobs.sub(meta) || titleFor(meta.level || 1)), tagColor: this._tagColor(id, meta) }); av.root.visible = false; this.scene.add(av.root); const r = { id, av, meta, skinRequested, has: false, x: 0, y: 0, z: 0, yaw: 0, hy: 0, hp: 0, h: [0, 0.6, -0.4, 0, 0.6, -0.4], flags: 1, life: 100, px: 0, pz: 0, hit: [0, 0], patT: 0 }; this.remotes.set(id, r); if (meta.sid) this.sids[meta.sid] = r; this._remoteHeld(r); setTimeout(() => this.props.forEach((p) => { if (p.owner === net.id) net.send('prop', { id: p.id, k: p.k, x: p.x, y: p.y, z: p.z, ry: p.ry }); }), 1500); emit('toast', meta.name + (this.mapId === 'home' && home.mine() ? ' veio te visitar! 🏠' : ' entrou'), '#bfe6ff'); if (home.mine()) setTimeout(() => home.share(), 1200); emit('players'); });
+    on('peerMeta', (id, meta) => { const r = this.remotes.get(id); if (!r || !meta) return; r.skinRequested = this.peerSkin(id, meta); if (meta.look && (meta.level | 0) < 100) meta.look.angel = 0; meta.name = cleanName(meta.name); if (JSON.stringify(meta.look) !== JSON.stringify(r.meta.look)) r.av.setLook(meta.look); r.meta = meta; this._remoteHeld(r); r.av.tagColor = this._tagColor(id, meta); r.av.setName((admin.ids.has(id) ? '👑 ' : '') + (meta.name || 'Gato'), 'Nv ' + (meta.level || 1) + ' · ' + (jobs.sub(meta) || titleFor(meta.level || 1))); if (meta.sid) this.sids[meta.sid] = r; emit('players'); });
     on('peerLeave', (id) => { voice.close(id); const r = this.remotes.get(id); if (!r) return; mounts.drop(r); if (r.pet && r.pet.av) r.pet.av.dispose(); if (r.heldMesh) this.scene.remove(r.heldMesh); this.props.forEach((p, k) => { if (p.owner === id) this._delProp(k); }); r.av.dispose(); this.remotes.delete(id); for (const k in this.sids) if (this.sids[k] === r) delete this.sids[k]; emit('players'); });
     on('peerState', (p) => { if (!Array.isArray(p) || p.length < 15) return; for (let i = 1; i < 15; i++) if (typeof p[i] !== 'number' || !Number.isFinite(p[i]) || Math.abs(p[i]) > 2000) return; const r = this.sids[p[0]]; if (!r) return; r.x = p[1]; r.y = p[2]; r.z = p[3]; r.yaw = p[4]; r.hy = p[5]; r.hp = p[6]; for (let i = 0; i < 6; i++) r.h[i] = p[7 + i]; const fl = p[13]; const em = (fl >> 4) & 15; r.tool = (fl >> 8) & 7; if (em !== r.av.emote) { r.av.setEmote(em); if (em === 7) playAt('click', r.av.root.position, this.camera, 0), meow(0.5, 1.1); } r.flags = fl; r.life = p[14]; if (!r.has) { r.has = true; r.av.root.position.set(r.x, r.y, r.z); r.av.root.visible = true; } });
     on('peerEvent', (e) => this._peerEvent(e));
@@ -261,7 +268,14 @@ export const G = {
     on('dodge', () => play('dodge', 0.4)); on('grab', () => play('cloth', 0.35));
     on('party', () => { this.remotes.forEach((r) => { r.av.tagColor = this._tagColor(r.id, r.meta); r.av.drawTag(); }); });
     on('inbox', (m) => this._inbox(m));
-    on('admins', () => this.remotes.forEach((r) => { r.av.tagColor = this._tagColor(r.id, r.meta); r.av.setName((admin.ids.has(r.id) ? '👑 ' : '') + (r.meta.name || 'Gato'), r.av.sub); }));
+    on('admins', () => this.remotes.forEach((r) => {
+      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id));
+      if (r.meta.look && r.av.look.skin !== skin) {
+        r.meta.look.skin = skin;
+        r.av.setLook({ ...r.meta.look, inf: r.av.look.inf });
+      }
+      r.av.tagColor = this._tagColor(r.id, r.meta); r.av.setName((admin.ids.has(r.id) ? '👑 ' : '') + (r.meta.name || 'Gato'), r.av.sub);
+    }));
     on('chatlog', (w, t) => this._log(w, t));
     on('adminHeal', () => { S.hp = S.maxHp(); emit('hp'); const p = this.player.pos; this.fx.burst(p.x, p.y + 1, p.z, 0x80ff90, 24, 2.5, -1); play('heart', 0.7); });
     on('confetti', () => this._confetti(40));

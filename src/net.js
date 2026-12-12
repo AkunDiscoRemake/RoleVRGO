@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { uuid, randHex, store, emit } from './util.js';
 
+export const PUBLIC_MAP_ROOM = { code: 'PRACA', name: 'Praça Central', pub: true };
+
 // Rede real via Supabase: RPCs para salvar/carregar e Realtime (broadcast + presence)
 // para jogadores, chat, amigos e grupos. Sem senha: a identidade é um id temporário
 // + segredo gerados no dispositivo e guardados no localStorage.
@@ -51,6 +53,17 @@ export const net = {
   },
   _trackLobby() { if (this.lobby) this.lobby.track({ n: this.meta.name, r: this.roomPublic ? this.room : null, m: this.map, pub: this.roomPublic ? 1 : 0, l: this.meta.level }); },
   roomCounts() { const c = {}; for (const k in this.lobbyState) { const p = this.lobbyState[k][0]; if (p && p.r) c[p.r] = (c[p.r] || 0) + 1; } return c; },
+  publicMapCounts() {
+    const counts = {};
+    for (const presence of Object.values(this.lobbyState)) {
+      const p = presence[0];
+      if (p && p.r === PUBLIC_MAP_ROOM.code && p.m && p.m.startsWith('c_')) {
+        const id = p.m.slice(2);
+        counts[id] = (counts[id] || 0) + 1;
+      }
+    }
+    return counts;
+  },
   onlineCount() { return Object.keys(this.lobbyState).length; },
   whereIs(id) { const p = this.lobbyState[id]; return p && p[0] ? p[0] : null; },
   async sendTo(id, payload) {

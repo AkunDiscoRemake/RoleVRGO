@@ -83,7 +83,7 @@ export const maker = {
       } };
   },
   // ---------- sessão ----------
-  open(G, map, id, mine, editing) { this.G = G; this.map = map; this.id = id || null; this.mine = !!mine; this.editing = !!editing; this.playing = true; this.undo = []; this.dirty = false; S.sandbox = true; G.customDef = this.def(); if (G.mapId === 'custom') G.loadMap('custom'); else G.travel('custom'); emit('maker'); },
+  open(G, map, id, mine, editing) { this.G = G; this.map = map; this.id = id || null; this.mine = !!mine; this.editing = !!editing; this.playing = true; this.undo = []; this.dirty = false; S.sandbox = true; G.customDef = this.def(); if (!G.world || G.mapId === 'custom') G.loadMap('custom'); else G.travel('custom'); emit('maker'); },
   rebuild() { const G = this.G, P = G.player, x = P.pos.x, y = P.pos.y, z = P.pos.z, yaw = P.yaw; G.customDef = this.def(); G.loadMap('custom', true); P.teleport(x, y + 0.05, z, yaw); this.dirty = true; this.autosave(); emit('maker'); },
   close() { this.playing = false; this.editing = false; S.sandbox = false; if (this.ghost) this.ghost.visible = false; emit('maker'); },
   setEditing(v) { this.editing = v; this.rebuild(); },
@@ -154,10 +154,28 @@ export const maker = {
       if (first && this.G && this.G.mapId === 'custom') { this.G.customDef.netKey = 'c_' + r.id; net.join(this.G.room, 'c_' + r.id, this.G.roomPublic); this.G.pushMeta(); } return pub ? 'Publicado! Código: ' + r.id : 'Salvo (privado). Código: ' + r.id; }
     catch (e) { return /rv_map|schema cache|PGRST202/.test(e.message || '') ? 'O banco ainda não tem as tabelas de mapas (rode supabase/maps.sql)' : 'Erro ao salvar: ' + (e.message || e); }
   },
-  async list(sort) { const { data, error } = await net.client.rpc('rv_map_list', { p_sort: sort || 'new' }); if (error) throw error; return data || []; },
+  async list(sort = 'new') {
+    const maps = [];
+    let after = null;
+    while (true) {
+      const { data: page, error } = await net.client.rpc('rv_map_directory', { p_after: after });
+      if (error) throw error;
+      if (!page || !page.length) break;
+      maps.push(...page);
+      if (page.length < 60) break;
+      after = page[page.length - 1].id;
+    }
+    const score = (m) => m.likes * 3 + m.plays;
+    return maps.sort((a, b) => (sort === 'top' ? score(b) - score(a) : 0) || b.updated - a.updated || a.id.localeCompare(b.id));
+  },
   async listMine() { return (await net.rpc('rv_map_mine')) || []; },
-  async fetch(id) { const { data, error } = await net.client.rpc('rv_map_get', { p_map_id: String(id).toUpperCase() }); if (error) throw error; return data; },
-  async play(G, id, edit) { const r = await this.fetch(id); if (!r) return 'Mapa não encontrado'; this.open(G, r.data, r.id, r.owner === net.id, edit && r.owner === net.id); this.pub = r.is_public; return ''; },
+  async fetch(id, publicOnly = false) { const { data, error } = await net.client.rpc(publicOnly ? 'rv_map_get_public' : 'rv_map_get', { p_map_id: String(id).toUpperCase() }); if (error) throw error; return data; },
+  openRecord(G, r, edit = false) {
+    const mine = r.owner === net.id;
+    this.pub = r.is_public;
+    this.open(G, r.data, r.id, mine, edit && mine);
+  },
+  async play(G, id, edit) { const r = await this.fetch(id); if (!r) return 'Mapa não encontrado'; this.openRecord(G, r, edit); return ''; },
   async like(id) { return net.rpc('rv_map_like', { p_map_id: id }); },
   async remove(id) { return net.rpc('rv_map_delete', { p_map_id: id }); }
 };

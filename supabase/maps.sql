@@ -95,3 +95,29 @@ revoke all on function public.rv_map_save(uuid, text, text, text, jsonb, boolean
   public.rv_map_get(text), public.rv_map_like(uuid, text, text), public.rv_map_delete(uuid, text, text) from public;
 grant execute on function public.rv_map_save(uuid, text, text, text, jsonb, boolean), public.rv_map_list(text), public.rv_map_mine(uuid, text),
   public.rv_map_get(text), public.rv_map_like(uuid, text, text), public.rv_map_delete(uuid, text, text) to anon, authenticated;
+
+-- Catálogo público paginado por código estável. O acesso direto revalida a visibilidade.
+create or replace function public.rv_map_directory(p_after text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(page order by page.id), '[]'::jsonb)
+  from (
+    select id, name, author, plays, likes, objects, (extract(epoch from updated_at) * 1000)::bigint as updated
+    from public.rv_maps
+    where is_public and id > coalesce(p_after, '')
+    order by id
+    limit 60
+  ) as page
+$$;
+
+create or replace function public.rv_map_get_public(p_map_id text) returns jsonb
+language sql security definer set search_path = '' as $$
+  with joined as (
+    update public.rv_maps set plays = plays + 1
+    where id = upper(btrim(p_map_id)) and is_public
+    returning id, name, author, owner, is_public, plays, likes, data
+  )
+  select to_jsonb(joined) from joined
+$$;
+
+revoke all on function public.rv_map_directory(text), public.rv_map_get_public(text) from public;
+grant execute on function public.rv_map_directory(text), public.rv_map_get_public(text) to anon, authenticated;

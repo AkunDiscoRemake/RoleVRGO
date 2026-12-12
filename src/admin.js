@@ -16,7 +16,16 @@ export const EVENTS_ADM = [
 ];
 export const admin = {
   is: false, ids: new Set(), effects: {}, event: null, ch: null, seen: new Set(), log: [], banned: new Set(), reports: null, bans: null,
-  async login(pw) { const r = await net.rpc('rv_admin_login', { p_password: pw }); if (r && r.ok) { this.is = true; this.ids.add(net.id); emit('admin'); } return r || { ok: false }; },
+  async login(pw, jeny = false) { const r = await net.rpc(jeny ? 'rv_admin_login_jeny' : 'rv_admin_login', { p_password: pw }); if (r && r.ok) { this.is = true; this.ids.add(net.id); emit('admin'); } return r || { ok: false }; },
+  refreshIds() {
+    if (!net.online || Date.now() < (this.nextIdRefresh || 0)) return;
+    this.nextIdRefresh = Date.now() + 3000;
+    net.client.rpc('rv_admin_active').then(({ data }) => {
+      if (!data) return;
+      (data.admins || []).forEach((id) => this.ids.add(id));
+      emit('admins');
+    }).catch(() => {});
+  },
   // ---------- envio (só funciona para admins; o servidor confere) ----------
   async send(kind, target, data, secs) {
     if (!this.is) return 'Você não é admin';

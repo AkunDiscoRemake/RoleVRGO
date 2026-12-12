@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from './game.js';
 import { S } from './state.js';
-import { net } from './net.js';
+import { net, PUBLIC_MAP_ROOM } from './net.js';
 import { perf } from './perf.js';
 import { MAPS, MAP_ORDER, MAP_ICONS } from './maps.js';
 import { ITEMS, RARITY, QUESTS, ACHIEVEMENTS, PROFS, SHOPS, PICKS, GLOVES, RODS, QUICK_CHAT, EVENTS, currentEvent, eventInBlock, HELD, PROPS, RECIPES, ACCS, PERKS, ALBUM } from './data.js';
@@ -12,7 +12,7 @@ import { admin, EFFECTS, EVENTS_ADM } from './admin.js';
 import { ENEMIES, BOSS_NAMES, PETS } from './data.js';
 import { maker, SKIES, GROUNDS, MOODS, AMBS, COLORS, CAT_ORDER } from './maker.js';
 import { rec } from './rec.js';
-import { FUR_COLORS, EYE_COLORS, PATTERNS, HATS, EMOTES, roundRect, AGES, OUTFITS, LASERS, PRESETS } from './cat.js';
+import { FUR_COLORS, EYE_COLORS, PATTERNS, HATS, EMOTES, roundRect, AGES, OUTFITS, LASERS, PRESETS, SPECIAL_SKINS, canWearSkin, allowedSkin } from './cat.js';
 import { voice } from './voice.js';
 import { mounts, MOUNTS } from './mounts.js';
 import { jobs, JOBS, COOK, priceOf } from './jobs.js';
@@ -101,8 +101,9 @@ export const ui = {
     R(14, '📜 Menu completo', () => { this.page = 'map'; }, { bg: '#33355a' });
   },
   p_q_angel() {
+    this.qrow(3, 'Skins especiais', null, () => { this.page = 'q_skins'; }, { bg: '#5a438e' });
     this.qhead('😇 Gato-Anjo'); const on = S.angelOn();
-    this.qrow(0, on ? '😇 Forma de Gato-Anjo: LIGADA' : '🐱 Forma de Gato-Anjo: desligada', on ? 'Asas, auréola e o teclado do Keyboard Cat · toque para voltar ao seu gato' : 'Toque para virar o Gato-Anjo de novo', () => { G.setAngel(!on); }, { sel: on, bg: '#c8a040' });
+    this.qrow(0, on ? '😇 Forma de Gato-Anjo: LIGADA' : '🐱 Forma de Gato-Anjo: desligada', on ? 'Asas, auréola e o teclado do Keyboard Cat · toque para voltar ao seu gato' : 'Toque para virar o Gato-Anjo de novo', () => { const special = !!S.look.skin; S.look.skin = ''; G.setAngel(special || !on); this._look(); }, { sel: on && !S.look.skin, bg: '#c8a040' });
     this.qrow(1, '🎹 Tocar o teclado', 'Uma musiquinha para quem está perto', () => { G.keyboard(); this.hide(); }, { bg: '#3a9a5a', off: !on });
     this.qrow(2, '🐱 Editar avatar', 'Cores, chapéus e roupas do seu gato normal', () => { this.page = 'q_avatar'; }, { bg: '#33355a' });
     this.wrap(234, 330, '🎹 Em memória do Keyboard Cat: Fatso, o gato laranja de camisa azul que tocava teclado nos vídeos de Charlie Schmidt (1984). Descanse em paz, pequeno músico. 🕊️', 300, 20, { fs: 14, b: false, c: '#ffe28a' });
@@ -173,6 +174,7 @@ export const ui = {
     this.text(384, 424, 'Materiais vêm de mineração, coleta e pesca.', { a: 'center', fs: 13, c: '#99a', b: false });
   },
   p_q_avatar() {
+    this.btn(224, 416, 320, 34, 'Skins especiais', () => { this.page = 'q_skins'; }, { bg: '#5a438e' });
     this.qhead('🐱 Avatar'); const L = S.look, d = S.d;
     const cyc = (list, key, dir) => { const i = list.indexOf(L[key]); L[key] = list[(i + dir + list.length) % list.length]; this._look(); };
     const row = (i, label, value, color, prev, next) => { const y = 64 + i * 58; this.btn(224, y, 60, 52, '◀', prev, { bg: '#33355a' }); this.btn(484, y, 60, 52, '▶', next, { bg: '#33355a' }); const g = this.g; g.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(g, 290, y, 188, 52, 9); g.fill(); this.text(384, y + 15, label, { a: 'center', fs: 14, c: '#bfe6ff', b: false }); if (color) { g.fillStyle = color; roundRect(g, 344, y + 26, 80, 20, 6); g.fill(); } else this.text(384, y + 36, value, { a: 'center', fs: 17, max: 180 }); };
@@ -184,19 +186,27 @@ export const ui = {
       row(1, 'Roupa', OUTFITS[L.outfit | 0], null, () => { L.outfit = ((L.outfit | 0) + OUTFITS.length - 1) % OUTFITS.length; this._look(); }, () => { L.outfit = ((L.outfit | 0) + 1) % OUTFITS.length; this._look(); });
       row(2, 'Olhos de laser', LASERS[L.laser | 0][0], null, () => { L.laser = ((L.laser | 0) + LASERS.length - 1) % LASERS.length; this._look(); }, () => { L.laser = ((L.laser | 0) + 1) % LASERS.length; this._look(); });
       this.qrow(3, '✨ Avatares prontos', 'Família, escola, Trio da Ceia 🎄...', () => { this.page = 'q_presets'; this.scroll = 0; }, { bg: '#3a9a5a' });
-      this.qrow(4, '✏ Nome: ' + S.name, null, () => this.keyboard('Seu nome', S.name, 16, (t) => { if (/^hark/i.test(t.trim()) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'q_avatar'), { bg: '#33355a', fs: 17 });
-      this.text(384, 400, 'Filhotes e adolescentes são menores e veem o mundo mais de baixo.', { a: 'center', fs: 13, c: '#99a', b: false, max: 330 }); return; }
+      this.qrow(4, '✏ Nome: ' + S.name, null, () => this.keyboard('Seu nome', S.name, 16, (t) => { if ((/^hark/i.test(t.trim()) || /^jeny$/i.test(t.trim())) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'q_avatar'), { bg: '#33355a', fs: 17 });
+      return; }
     this.qpager(2, 1);
     row(3, 'Padrão', PATTERNS[L.pattern], null, () => { L.pattern = (L.pattern + PATTERNS.length - 1) % PATTERNS.length; this._look(); }, () => { L.pattern = (L.pattern + 1) % PATTERNS.length; this._look(); });
     const hi = Math.max(0, d.hats.indexOf(L.hat)); row(4, 'Chapéu (' + d.hats.length + ' seus)', HATS[L.hat], null, () => { L.hat = d.hats[(hi + d.hats.length - 1) % d.hats.length]; this._look(); }, () => { L.hat = d.hats[(hi + 1) % d.hats.length]; this._look(); });
     const own = ACCS.map((a, i) => i).filter((i) => S.accOk(i)), ai = Math.max(0, own.indexOf(L.acc || 0)); row(5, 'Acessório (' + (own.length - 1) + '/' + (ACCS.length - 1) + ' conquistados)', ACCS[L.acc || 0].n, null, () => { L.acc = own[(ai + own.length - 1) % own.length]; this._look(); }, () => { L.acc = own[(ai + 1) % own.length]; this._look(); });
-    this.text(384, 424, '▼ Idade, roupa, laser e avatares prontos', { a: 'center', fs: 13, c: '#ffd76a', b: false });
   },
   p_q_presets() {
     this.qhead('✨ Avatares prontos'); const off = this.qpager(PRESETS.length, 6);
     PRESETS.slice(off, off + 6).forEach((p, i) => { const L = p.look; this.qrow(i, p.n, AGES[L.age] + ' · ' + OUTFITS[L.outfit] + (L.laser ? ' · laser ' + LASERS[L.laser][0].toLowerCase() : ''), () => {
       const keep = S.look.acc || 0; S.look = Object.assign({}, L, { acc: keep }); if (L.hat && S.d.hats.indexOf(L.hat) < 0) S.d.hats.push(L.hat); if (p.egg) { S.toast('🎄 Easter egg: Trio da Ceia (homenagem a @frostyresenha)', '#ffd76a'); play('secret', 0.6); } this._look(); }, { bg: p.egg ? '#a03a4a' : '#4a5cc8' }); });
     this.text(384, 446, 'Seu acessório conquistado continua. Ajuste depois em Avatar.', { a: 'center', fs: 13, c: '#99a', b: false, max: 330 });
+  },
+  p_q_skins() {
+    this.qhead('Skins especiais');
+    this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_avatar'; this.scroll = 1; }, { bg: '#33355a' });
+    this.qrow(0, 'Visual normal', null, () => { S.look.skin = ''; this._look(); }, { sel: !S.look.skin, bg: '#33355a' });
+    SPECIAL_SKINS.forEach((skin, index) => {
+      const available = canWearSkin(skin, S.d.level, admin.is);
+      this.qrow(index + 1, skin.n, skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
+    });
   },
   // ---------- casa ----------
   p_q_home() {
@@ -483,7 +493,7 @@ export const ui = {
     ACHIEVEMENTS.slice(off, off + 8).forEach((a0, i) => { const y = 66 + i * 48, has = S.d.ach.indexOf(a0.id) >= 0, v = S.d.stats[a0.s] || 0, a = a0.secret && !has ? Object.assign({}, a0, { n: '❓ Conquista secreta', d: '???' }) : a0; this.bar(20, y, W - 40, 42, has ? 1 : v / a.v, has ? '#8a6a20' : '#33355a'); this.text(32, y + 13, (has ? '✔ ' : '') + a.n, { fs: 17, c: has ? '#ffd76a' : '#fff' }); this.text(32, y + 31, a.d + (has ? '' : '  (' + Math.min(v, a.v) + '/' + a.v + ')'), { fs: 14, b: false, c: '#dde' }); this.text(W - 34, y + 21, '+' + a.c + ' 💰', { a: 'right', fs: 16 }); });
   },
   p_profile() {
-    const d = S.d, L = S.look; this.text(20, 80, S.name + ' — Nível ' + d.level + ' · ' + S.title(), { fs: 24 }); this.btn(560, 62, 188, 36, '✏ Mudar nome', () => this.keyboard('Seu nome', S.name, 16, (t) => { if (/^hark/i.test(t.trim()) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'profile'), { bg: '#33355a', fs: 16 });
+    const d = S.d, L = S.look; this.text(20, 80, S.name + ' — Nível ' + d.level + ' · ' + S.title(), { fs: 24 }); this.btn(560, 62, 188, 36, '✏ Mudar nome', () => this.keyboard('Seu nome', S.name, 16, (t) => { if ((/^hark/i.test(t.trim()) || /^jeny$/i.test(t.trim())) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'profile'), { bg: '#33355a', fs: 16 });
     this.bar(20, 100, 520, 18, d.xp / S.xpNeed(), '#6a9cff'); this.text(552, 109, d.xp + '/' + S.xpNeed() + ' XP', { fs: 15 });
     this.text(20, 136, 'Profissão: ' + (d.prof ? PROFS[d.prof].icon + ' ' + PROFS[d.prof].n : 'nenhuma (fale com o Mestre Ofício na Vila)') + '   |   Código de amigo: ' + (net.friendCode || '—'), { fs: 15, c: '#bfe6ff', max: W - 40 });
     const sw = (y, label, list, key) => { this.text(20, y + 17, label, { fs: 16 }); list.forEach((c, i) => { const x = 130 + i * 50; const g = this.g; if (L[key] === c) { g.fillStyle = '#fff'; roundRect(g, x - 3, y - 3, 46, 40, 9); g.fill(); } g.fillStyle = c; roundRect(g, x, y, 40, 34, 7); g.fill(); this.widgets.push({ x, y, w: 40, h: 34, cb: () => { L[key] = c; this._look(); } }); }); };
@@ -493,7 +503,7 @@ export const ui = {
     const s = d.stats; this.text(20, 438, 'Minérios ' + (s.mine || 0) + ' · Golpes ' + (s.hit || 0) + ' · Vitórias ' + (s.ko || 0) + ' · Peixes ' + (s.fish || 0) + ' · Baús ' + (s.chest || 0) + ' · Segredos ' + d.secrets.length, { fs: 15, c: '#9cf09c' });
     this.text(20, 466, 'A aparência aparece para os outros jogadores (você vê suas patas na cor da pelagem).', { fs: 14, c: '#99a', b: false });
   },
-  _look() { S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
+  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
   p_emotes() {
     this.text(20, 80, 'Emotes e gestos — os outros jogadores veem a animação', { c: '#bfe6ff', fs: 18 });
     EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 74, 220, 64, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#4a5cc8' }));
@@ -544,19 +554,52 @@ export const ui = {
     if (!this.player.sixAny && !this.player.card) this.wrap(24, y + 6, 'As duas patas são bolinhas flutuantes: uma segue o controle e a outra espelha o movimento. O Oculus Go só rastreia a rotação do controle (3DoF), então tudo foi pensado para girar o pulso.', W - 50, 22, { fs: 15, b: false, c: '#bfe6ff' });
   },
   // ---------- social ----------
-  _loadRooms() { if (!net.online) return; net.rooms().then((r) => { this.rooms = r; this.dirty = true; }).catch(() => {}); G.refreshFriends(); },
+  _loadRooms() {
+    if (!net.online) return;
+    net.rooms().then((r) => { this.rooms = r; this.dirty = true; }).catch(() => {});
+    maker.list().then((maps) => { this.publicMaps = maps; this.mapsUnavailable = false; this.dirty = true; })
+      .catch(() => { this.mapsUnavailable = true; this.dirty = true; });
+    G.refreshFriends();
+  },
   p_social() {
     const subs = [['room', 'Salas'], ['players', 'Jogadores'], ['friends', 'Amigos'], ['party', 'Grupo'], ['chat', 'Chat']];
     subs.forEach((s, i) => this.btn(20 + i * 147, 62, 142, 36, s[1], () => { this.sub = s[0]; this.scroll = 0; this.msg = ''; }, { sel: this.sub === s[0], fs: 17, bg: '#2a2c4a' }));
     if (!net.online) { this.text(W / 2, 250, 'Offline — sem conexão com o servidor.', { a: 'center', c: '#ff9a8a' }); return; }
     if (!this['s_' + this.sub]) this.sub = 'room'; this['s_' + this.sub]();
   },
-  _join(code, name, pub) { G.room = code; G.roomName = name; G.roomPublic = pub; store.set('room', { code, name, pub }); net.join(code, G.mapId, pub); G.pushMeta(); S.toast('Você entrou na sala ' + name, '#bfe6ff'); },
+  _join(code, name, pub) { G.room = code; G.roomName = name; G.roomPublic = pub; store.set('room', { code, name, pub }); net.join(code, G.def.netKey || G.mapId, pub); G.pushMeta(); S.toast('Você entrou na sala ' + name, '#bfe6ff'); },
+  async _joinPublicMap(id) {
+    if (this.joiningMap || G.pending) return;
+    this.joiningMap = true;
+    try {
+      const record = await maker.fetch(id, true);
+      if (!record) { S.toast('Este mapa não está mais público.', '#ff9a8a'); this._loadRooms(); return; }
+      if (G.pending) return;
+      G.room = PUBLIC_MAP_ROOM.code; G.roomName = PUBLIC_MAP_ROOM.name; G.roomPublic = true;
+      this.hide();
+      maker.openRecord(G, record);
+    } catch { S.toast('Não foi possível abrir o mapa público.', '#ff9a8a'); }
+    finally { this.joiningMap = false; this.dirty = true; }
+  },
   s_room() {
     this.text(20, 122, 'Sala atual: ' + G.roomName + '  [' + G.room + ']  ' + (G.roomPublic ? 'pública' : 'privada — compartilhe o código'), { fs: 17, c: '#9cf09c', max: W - 40 });
-    const counts = net.roomCounts(), rooms = this.rooms || []; const off = this.pager(rooms.length, 5, 458);
-    if (!this.rooms) this.text(20, 160, 'Carregando salas...', { c: '#99a' });
-    rooms.slice(off, off + 5).forEach((r, i) => { const y = 142 + i * 44; this.btn(20, y, 500, 38, (r.permanent ? '★ ' : '') + r.name + '   —   ' + (counts[r.code] || 0) + ' online', () => this._join(r.code, r.name, true), { sel: r.code === G.room, off: r.code === G.room, bg: '#33355a', fs: 17 }); });
+    this.btn(20, 142, 242, 36, 'Salas', () => { this.roomPublicMaps = false; this.scroll = 0; }, { sel: !this.roomPublicMaps, bg: '#33355a', fs: 17 });
+    this.btn(270, 142, 250, 36, 'Mapas públicos', () => { this.roomPublicMaps = true; this.scroll = 0; this._loadRooms(); }, { sel: this.roomPublicMaps, bg: '#33355a', fs: 17 });
+    if (this.roomPublicMaps) {
+      const maps = this.publicMaps || [], mapCounts = net.publicMapCounts(), first = this.pager(maps.length, 5, 458);
+      if (!maps.length) this.text(20, 206, this.mapsUnavailable ? 'Não foi possível carregar os mapas públicos.' : this.publicMaps ? 'Nenhum mapa público disponível.' : 'Carregando mapas públicos...', { c: '#99a' });
+      maps.slice(first, first + 5).forEach((m, i) => {
+        const y = 188 + i * 49;
+        const here = G.room === PUBLIC_MAP_ROOM.code && G.mapId === 'custom' && maker.id === m.id;
+        this.btn(20, y, 500, 43, '', () => this._joinPublicMap(m.id), { off: here || this.joiningMap, sel: here, bg: '#33355a' });
+        this.text(32, y + 13, m.name, { fs: 16, max: 465 });
+        this.text(32, y + 31, m.author + ' · ' + (mapCounts[m.id] || 0) + ' online', { fs: 13, c: '#bfe6ff', max: 465 });
+      });
+    } else {
+      const counts = net.roomCounts(), rooms = this.rooms || [], off = this.pager(rooms.length, 5, 458);
+      if (!this.rooms) this.text(20, 206, 'Carregando salas...', { c: '#99a' });
+      rooms.slice(off, off + 5).forEach((r, i) => { const y = 188 + i * 49; this.btn(20, y, 500, 43, (r.permanent ? '★ ' : '') + r.name + '   —   ' + (counts[r.code] || 0) + ' online', () => this._join(r.code, r.name, true), { sel: r.code === G.room, off: r.code === G.room, bg: '#33355a', fs: 17 }); });
+    }
     this.btn(540, 142, 208, 40, '+ Sala pública', () => this._create(true), { bg: '#3a9a5a', fs: 17 }); this.btn(540, 188, 208, 40, '+ Sala privada', () => this._create(false), { bg: '#3a9a5a', fs: 17 });
     this.btn(540, 234, 208, 40, '🔑 Entrar por código', () => this.keyboard('Código da sala', '', 5, (t) => { net.roomGet(t.toUpperCase()).then((r) => { if (r) this._join(r.code, r.name, r.is_public); else S.toast('Sala não encontrada', '#ff9a8a'); }).catch(() => S.toast('Erro ao buscar sala', '#ff9a8a')); }, 'social'), { bg: '#33355a', fs: 16 });
     this.btn(540, 280, 208, 40, '↻ Atualizar', () => this._loadRooms(), { bg: '#33355a', fs: 17 });

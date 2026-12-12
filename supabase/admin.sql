@@ -117,6 +117,34 @@ $$;
 revoke all on function public.rv_admin_login(uuid, text, text), public.rv_admin_send(uuid, text, text, text, jsonb, int), public.rv_admin_active() from public;
 grant execute on function public.rv_admin_login(uuid, text, text), public.rv_admin_send(uuid, text, text, text, jsonb, int), public.rv_admin_active() to anon, authenticated;
 
+-- Ativação individual: as chaves jeny_player e jeny_pass são provisionadas no servidor.
+-- O hash de ativação é descartado depois que o jogador autorizado entra.
+create or replace function public.rv_admin_login_jeny(p_id uuid, p_secret text, p_password text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_hash text;
+begin
+  perform public.rv_check(p_id, p_secret);
+  if not exists (select 1 from public.rv_admin_cfg where k = 'jeny_player' and v = p_id::text) then
+    return jsonb_build_object('ok', false);
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_id::text, 0));
+  if public.rv_is_admin(p_id) then return jsonb_build_object('ok', true); end if;
+  if (select count(*) from public.rv_admin_tries where player_id = p_id and at > now() - interval '15 minutes') >= 5 then
+    return jsonb_build_object('ok', false, 'wait', true);
+  end if;
+  select v into v_hash from public.rv_admin_cfg where k = 'jeny_pass';
+  if v_hash is null or extensions.crypt(coalesce(p_password, ''), v_hash) <> v_hash then
+    insert into public.rv_admin_tries(player_id) values (p_id);
+    return jsonb_build_object('ok', false);
+  end if;
+  insert into public.rv_admins(player_id) values (p_id) on conflict do nothing;
+  delete from public.rv_admin_cfg where k = 'jeny_pass';
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.rv_admin_login_jeny(uuid, text, text) from public;
+grant execute on function public.rv_admin_login_jeny(uuid, text, text) to anon, authenticated;
+
 -- SENHA DE ADMIN (troque antes de rodar):
 insert into public.rv_admin_cfg(k, v) values ('pass', extensions.crypt('TROQUE_PELA_SENHA', extensions.gen_salt('bf', 10)))
 on conflict (k) do update set v = excluded.v;
