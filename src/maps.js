@@ -11,6 +11,8 @@ export function initPrims() {
   const b = new THREE.BoxGeometry(1, 1, 1); b.translate(0, 0.5, 0); addPrim('prim/box', b);
   const c = new THREE.CylinderGeometry(0.5, 0.5, 1, 10); c.translate(0, 0.5, 0); addPrim('prim/cyl', c);
   const k = new THREE.ConeGeometry(0.5, 1, 8); k.translate(0, 0.5, 0); addPrim('prim/cone', k);
+  const crystalProfile = [[0, 0], [0.31, 0], [0.45, 0.26], [0.34, 0.74], [0, 1]];
+  addPrim('prim/aurora-crystal', new THREE.LatheGeometry(crystalProfile.map(([x, y]) => new THREE.Vector2(x, y)), 5));
   addPrim('prim/dome', new THREE.SphereGeometry(0.5, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2));
   const sp = new THREE.IcosahedronGeometry(0.5, 2); sp.translate(0, 0.5, 0); addPrim('prim/sphere', sp);
 }
@@ -94,6 +96,9 @@ export const MAPS = {
       // portais para os outros mapas
       const dest = ['forest', 'mine', 'desert', 'snow', 'arena', 'castle', 'city', 'island', 'training', 'aero', 'dark', 'pool', 'nuke', 'sky', 'volcano', 'neon', 'track', 'gp', 'moon', 'golf', 'food'];
       ring(21, 24.5, (x, z, a, i) => E.portal(dest[i], x, z), -H + PI / 10);
+      E.portal('aurora', 0, -15.5);
+      E.lamp(-1.9, 2.3, -15.5, 0x83edcf);
+      E.lamp(1.9, 2.3, -15.5, 0x83edcf);
       // casas
       ring(10, 33, (x, z, a, i) => { const ry = Math.round(Math.atan2(z, -x) / H) * H; house(w, x, z, ry, { wood: i % 2, floors: 1 + (i % 3 === 0 ? 1 : 0), chimney: i % 2, s: 4.6, roof: i % 3 === 1 ? 'town/roof-point' : 'town/roof-high-point' }); }, 0.3);
       ring(7, 47, (x, z, a, i) => { if (Math.hypot(x - pond[0], z - pond[1]) < 16) return; const ry = Math.round(Math.atan2(z, -x) / H) * H; house(w, x, z, ry, { wood: (i + 1) % 2, s: 4.2 }); }, 0.9);

@@ -3,6 +3,7 @@ import { World, worldMat, matU, glossify } from './world.js';
 import { MAPS, initPrims, PORTAL_COLORS, MAP_ICONS } from './maps.js';
 import './maps2.js';
 import './maps3.js';
+import './aurora.js';
 import { gp } from './gp.js';
 import { modelGeometry, play, playAt, meow, purr, pop, setUnder, ambience, chime, splashSfx, chirp, thunder, boing, keyboardTune } from './assets.js';
 import { CatAvatar, HandPool, EMOTES, AGE_EYE } from './cat.js';
@@ -40,6 +41,29 @@ const jellyMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false
 function setInst(mesh, i, x, y, z, s, ry) { _q.setFromAxisAngle(UP, ry || 0); _m.compose(_p.set(x, y, z), _q, typeof s === 'number' ? _s.set(s, s, s) : _s.set(s[0], s[1], s[2])); mesh.setMatrixAt(i, _m); mesh.instanceMatrix.needsUpdate = true; }
 function pickTable(tab, luck, r) { let tot = 0; const w = tab.map((t, i) => { const v = t[1] * (1 + (luck || 0) * i * 1.2); tot += v; return v; }); let x = (r || Math.random)() * tot; for (let i = 0; i < tab.length; i++) { x -= w[i]; if (x <= 0) return tab[i][0]; } return tab[0][0]; }
 
+function portalMaterial() {
+  const material = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.portalTime = matU.uTime;
+    shader.vertexShader = 'varying vec2 vPortal;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvPortal = position.xy / 0.95;'
+    );
+    shader.fragmentShader = 'uniform float portalTime;\nvarying vec2 vPortal;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      [
+        '#include <color_fragment>',
+        'float radius = length(vPortal);',
+        'float rim = smoothstep(0.73, 0.90, radius) * (1.0 - smoothstep(0.94, 1.0, radius));',
+        'float ripples = 0.5 + 0.5 * sin(radius * 16.0 - portalTime * 2.3 + vPortal.y * 3.0);',
+        'diffuseColor.rgb = mix(diffuseColor.rgb * 0.72, vec3(0.86, 0.96, 1.0), rim * 0.6 + ripples * 0.14);',
+        'diffuseColor.a = 0.32 + rim * 0.56 + ripples * 0.12;'
+      ].join('\n')
+    );
+  };
+  return material;
+}
+
 export const G = {
   drops: [], tChests: [], admT: 0, adminLabel: '',
   props: new Map(), propSeq: 0, fireT: 0, enemies: [], tool: 0,
@@ -65,6 +89,7 @@ export const G = {
   // ================= carregamento de mapa =================
   travel(id) { if (this.pending || (!MAPS[id] && id !== 'custom' && id !== 'home') || (id === this.mapId && id !== 'home')) return; this.pending = id; this.fade = 0.001; play('portal', 0.6); },
   loadMap(id, keep) {
+    this.trackBoost = 0;
     const scene = this.scene; if (id !== 'nuke' || !keep) infect.leave(); if (id !== 'gp' || !keep) gp.leave(); this.modeLabel = ''; if (id !== 'track' && mounts.rented) { mounts.rented = null; emit('meta'); } this._disposeMap();
     const def = id === 'custom' ? this.customDef : id === 'home' ? this.homeDef : MAPS[id], w = new World(scene, def.size); w.surface = def.surface;
     if (id !== 'custom' && maker.playing) maker.close(); S._sbChests = [];
@@ -92,7 +117,7 @@ export const G = {
       this.labels.add(MAP_ICONS[p.to] + ' ' + MAPS[p.to].name, p.x, p.y + 3.5, p.z, p.yaw, 3, '#fff', 'rgba(20,18,30,0.8)');
     }
     if (E.portals.length) {
-      const dg = new THREE.CircleGeometry(0.95, 14); this.portalMesh = add(new THREE.InstancedMesh(dg, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }), E.portals.length)); this.portalMesh.frustumCulled = false;
+      const dg = new THREE.CircleGeometry(0.95, 24); this.portalMesh = add(new THREE.InstancedMesh(dg, portalMaterial(), E.portals.length)); this.portalMesh.frustumCulled = false;
       E.portals.forEach((p, i) => { setInst(this.portalMesh, i, p.x, p.y + 1.45, p.z, 1, p.yaw); this.portalMesh.setColorAt(i, _col.setHex(PORTAL_COLORS[p.to])); });
     }
     for (const s of E.springs) { s.y = s.fy != null ? s.fy : w.heightAt(s.x, s.z); w.put('plat/spring', s.x, s.z, { s: 2.4 }); }
@@ -186,6 +211,7 @@ export const G = {
   scriptNpc(name, x, y, z, lines) { if (!this.world || this.npcs.length > 60) return; const fy = Number.isFinite(y) ? y : this.world.heightAt(x, z); const n = { id: 'sn' + this.npcs.length, name, role: 'NPC de script', x, z, fy, y: fy, hx: x, hz: z, yaw: 0, look: { fur: '#e8c27a', fur2: '#f5f1e8', pattern: 1, eyes: '#58c26a', hat: 0 }, lines, wander: 0, t: 0, tx: x, tz: z };
     n.av = new CatAvatar(n.look, name, { npc: true, sub: n.role, tagColor: '#ffe9a8' }); n.av.root.position.set(x, fy, z); this.scene.add(n.av.root); this.npcs.push(n); },
   _disposeMap() {
+    if (this.def && this.def.leave) this.def.leave(this);
     host.stop();
     for (const o of this.objs) { this.scene.remove(o); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); /* geometrias de modelo (cache) ficam */ if (o.material && o.material !== instMat && o.material !== worldMat) { if (o.material.map && o.material.map !== this.fx.tex) o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }
     this.props.forEach((p) => this.scene.remove(p.mesh)); this.props.clear();

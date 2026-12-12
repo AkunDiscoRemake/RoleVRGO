@@ -1,4 +1,13 @@
 {
+  "Cânion da Aurora": ["Aurora Canyon", "Cañón de la Aurora", "Каньон Авроры"],
+  "Circuito dos Faróis": ["Beacon Circuit", "Circuito de los Faros", "Трасса маяков"],
+  "Siga o farol dourado": ["Follow the golden beacon", "Sigue el faro dorado", "Следуй за золотым маяком"],
+  "Discos azuis dão turbo": ["Blue pads give a boost", "Los discos azules dan turbo", "Синие диски ускоряют"],
+  "Novo recorde · ": ["New record · ", "Nuevo récord · ", "Новый рекорд · "],
+  "Volta completa · ": ["Lap complete · ", "Vuelta completa · ", "Круг завершён · "],
+  " · Melhor: ": [" · Best: ", " · Mejor: ", " · Рекорд: "],
+  "Farol ": ["Beacon ", "Faro ", "Маяк "],
+  "Entre no farol dourado para largar": ["Enter the golden beacon to start", "Entra en el faro dorado para salir", "Войди в золотой маяк, чтобы начать"],
  "🏠 Casa": [
   "🏠 Home",
   "🏠 Casa",

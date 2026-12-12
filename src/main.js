@@ -49,10 +49,32 @@ perf.onApply((p) => {
 });
 
 // ---------- prévia do gato no lobby ----------
-const pv = new THREE.Scene(); pv.background = new THREE.Color(0x2a2850); pv.add(new THREE.HemisphereLight(0xffffff, 0x554466, 3.2)); const pl = new THREE.DirectionalLight(0xffffff, 2.2); pl.position.set(2, 3, 4); pv.add(pl);
+const pv = new THREE.Scene();
+pv.background = new THREE.Color(0x1a2646);
+pv.add(new THREE.HemisphereLight(0xe4fffd, 0x654977, 2.7));
+const pl = new THREE.DirectionalLight(0xffdfa9, 2.1);
+pl.position.set(2, 3, 4); pv.add(pl);
+const rim = new THREE.DirectionalLight(0x76dbff, 1.6);
+rim.position.set(-2, 2, -4); pv.add(rim);
+const stage = new THREE.Group();
+pv.add(stage);
+const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.17, 48), new THREE.MeshLambertMaterial({ color: 0x485c91 }));
+plinth.position.y = -0.1; stage.add(plinth);
+const stageHalo = new THREE.Mesh(new THREE.RingGeometry(0.74, 0.76, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x93f4d2, side: THREE.DoubleSide }));
+stageHalo.position.y = -0.01; stage.add(stageHalo);
 const pcam = new THREE.PerspectiveCamera(40, 1, 0.1, 20); pcam.position.set(0, 0.85, 3.4); pcam.lookAt(0, 0.62, 0);
 let look = cleanLook(store.get('look', null) || defaultLook()); let pcat = null;
-function setPreview() { if (pcat) { pv.remove(pcat.root); pcat.dispose(); } pcat = new CatAvatar(look, '', { noTag: true }); pcat.root.position.x = innerWidth > 800 ? 0.75 : 0; pcat.root.position.y = innerWidth > 800 ? 0 : 0.55; pv.add(pcat.root); }
+function setPreview() { if (pcat) { stage.remove(pcat.root); pcat.dispose(); } pcat = new CatAvatar(look, '', { noTag: true }); stage.add(pcat.root); }
+function layoutPreview() {
+  const narrow = innerWidth <= 900;
+  const pixelsToWorld = 2 * 3.4 * Math.tan(THREE.MathUtils.degToRad(pcam.fov / 2)) / innerHeight;
+  stage.position.set(narrow ? 0 : innerWidth * 0.27 * pixelsToWorld, narrow ? (innerHeight / 2 - 148) * pixelsToWorld + 0.6 : 0, 0);
+  stage.scale.setScalar(narrow ? 97 * pixelsToWorld : Math.min(1, innerWidth * 0.20 * pixelsToWorld));
+  pcam.aspect = innerWidth / innerHeight;
+  pcam.updateProjectionMatrix();
+}
+layoutPreview();
+addEventListener('resize', layoutPreview);
 
 // ---------- lobby (HTML) ----------
 let started = false, chosen = store.get('room', { code: 'PRACA', name: 'Praça Central', pub: true });
@@ -112,7 +134,7 @@ async function boot() {
     st.textContent = '⚠ Sem conexão com o servidor — modo solo offline (progresso salvo só neste aparelho).'; $('roomsBox').style.display = 'none';
   }
   if (/RoleVRGOApp/.test(navigator.userAgent) && $('dlApp')) $('dlApp').style.display = 'none'; $('play').disabled = false; $('card').disabled = false; $('studioBtn').disabled = false;
-  if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { if (ok) { $('vr').disabled = false; $('vr').textContent = '🥽 Entrar em VR'; $('vr2').style.display = 'block'; } else $('vr').textContent = 'VR não disponível neste navegador'; }).catch(() => { $('vr').textContent = 'VR não disponível'; });
+  if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { if (ok) { $('vr').disabled = false; $('vr').textContent = '🥽 Entrar em VR'; if (started && !cardboard) $('vr2').style.display = 'block'; } else $('vr').textContent = 'VR não disponível neste navegador'; }).catch(() => { $('vr').textContent = 'VR não disponível'; });
   else $('vr').textContent = 'VR não disponível neste navegador';
 }
 $('joinCode').onclick = async () => { const c = $('code').value.trim().toUpperCase(); if (!c || !net.online) return; try { const r = await net.roomGet(c); if (r) { chosen = { code: r.code, name: r.name, pub: r.is_public }; drawRooms(roomList); $('status').textContent = 'Sala encontrada: ' + r.name; } else $('status').textContent = 'Sala "' + c + '" não encontrada.'; } catch (e) { $('status').textContent = 'Erro ao buscar a sala.'; } };
@@ -134,6 +156,7 @@ function start() {
   if (started) return; started = true;
   S.name = ($('name').value || 'Gato').trim().slice(0, 16) || 'Gato'; if (look._gift != null) { if (S.d && S.d.hats.indexOf(look._gift) < 0) S.d.hats.push(look._gift); delete look._gift; } S.look = look; look.angel = (S.d.angel.got ? S.angelOn() : S.d.level >= 100 && !(S.d.angel.pref && !S.d.angel.on)) ? 1 : 0; store.set('name', S.name); store.set('look', look); store.set('room', chosen);
   $('lobby').style.display = 'none'; $('hint').style.display = 'block';
+  if (!$('vr').disabled) $('vr2').style.display = 'block';
   audioInit(); setVolume(store.get('vol', 0.8)); player.side = store.get('side', player.side); const tm = store.get('turn', 30); player.smoothTurn = tm === 0; player.snapA = (tm || 30) * Math.PI / 180;
   perf.setProfile(store.get('profile', 'balanced'));
   G.room = chosen.code; G.roomName = chosen.name; G.roomPublic = chosen.pub;
@@ -184,7 +207,7 @@ let last = 0;
 addEventListener('keydown', (e) => { if (e.code === 'KeyP' && started && !(e.target && e.target.tagName === 'INPUT') && !(ui.open && ui.page === 'kb')) self.RVphoto(); if (e.code === 'KeyR' && started && !(e.target && e.target.tagName === 'INPUT') && !(ui.open && ui.page === 'kb')) { const m = rec.toggle(canvas); if (m) S.toast(m, '#ff9a8a'); } });
 renderer.setAnimationLoop((t, frame) => {
   const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); const raw = (t - last) / 1000; last = t;
-  if (!started) { if (pcat) { pcat.root.rotation.y = Math.PI + Math.sin(t / 1400) * 0.9; pcat.speed = 1.2; pcat.update(dt); } pcam.aspect = innerWidth / innerHeight; pcam.updateProjectionMatrix(); renderer.render(pv, pcam); return; }
+  if (!started) { if (pcat) { pcat.root.rotation.y = Math.PI + Math.sin(t / 1400) * 0.9; pcat.update(dt); } renderer.render(pv, pcam); return; }
   perf.tick(raw);
   // resolução dinâmica dentro do VR (quando o navegador suporta viewport scaling)
   if (frame && renderer.xr.isPresenting) { const ref = renderer.xr.getReferenceSpace(), pose = ref && frame.getViewerPose(ref); if (pose) for (const v of pose.views) if (v.requestViewportScale) v.requestViewportScale(Math.max(0.5, perf.scale)); }

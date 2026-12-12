@@ -15,6 +15,8 @@ export function setLang(l) { try { localStorage.setItem('rv_lang', JSON.stringif
 export function langName() { const l = LANGS.find((x) => x[0] === LANG); return l ? l[1] : LANG; }
 // textos fixos do index.html (lobby)
 const HTML = {
+  'Personalizar gato': ['Customize cat', 'Personalizar gato', 'Настроить кота'],
+  '🌌 Na Vila, entre no portal do Cânion da Aurora.': ['🌌 In the Village, enter the Aurora Canyon portal.', '🌌 En la aldea, entra en el portal del Cañón de la Aurora.', '🌌 В деревне войди в портал Каньона Авроры.'],
   'Mundo multiplayer VR de gatos — Gorilla Locomotion, luta, mineração e roleplay. Feito para Oculus Go e Meta Quest.': ['Multiplayer VR cat world — Gorilla Locomotion, fighting, mining and roleplay. Made for Oculus Go and Meta Quest.', 'Mundo multijugador VR de gatos — Gorilla Locomotion, lucha, minería y rol. Hecho para Oculus Go y Meta Quest.', 'Многопользовательский VR-мир котов — Gorilla Locomotion, бои, добыча и ролевая игра. Сделано для Oculus Go и Meta Quest.'],
   'Nome do seu gato': ['Your cat\'s name', 'Nombre de tu gato', 'Имя твоего кота'], 'Pelagem': ['Fur', 'Pelaje', 'Шерсть'], 'Cor de detalhe': ['Detail color', 'Color de detalle', 'Цвет деталей'], 'Olhos': ['Eyes', 'Ojos', 'Глаза'], 'Padrão': ['Pattern', 'Patrón', 'Узор'],
   'Sala': ['Room', 'Sala', 'Комната'], 'Idioma': ['Language', 'Idioma', 'Язык'], 'Código de sala privada': ['Private room code', 'Código de sala privada', 'Код закрытой комнаты'], 'Entrar': ['Join', 'Entrar', 'Войти'], '+ Criar privada': ['+ Create private', '+ Crear privada', '+ Создать закрытую'],

@@ -28,33 +28,55 @@
   #hint { display: none; position: fixed; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12px; color: rgba(255,255,255,.75); pointer-events: none; text-shadow: 0 1px 3px #000; }
   #vr2 { display: none; position: fixed; top: 10px; right: 10px; z-index: 5; padding: 10px 14px; border: 0; border-radius: 10px; background: #e8a030; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; }
   small { color: #99a; }
+  #lobby { padding: clamp(16px, 4vw, 56px); background: radial-gradient(ellipse at 74% 38%, transparent 8%, #070b1a6b 75%); }
+  .card { padding: clamp(18px, 3vw, 34px); border: 1px solid #55657b; border-radius: 26px; background: #0e1528fa; box-shadow: 0 24px 70px #070b1ca8; }
+  h1 { font-size: clamp(38px, 5vw, 60px); letter-spacing: -.065em; line-height: 1; margin-bottom: 12px; }
+  h1 span { color: #93f4d2; }
+  .sub { color: #cbdcec; line-height: 1.55; }
+  .lobby-feature { color: #ffe5a5; font-size: 14px; padding: 11px 13px; background: #242b43; border-left: 3px solid #ffd785; border-radius: 0 9px 9px 0; }
+  .card label { color: #bac9dd; }
+  .card input, .card select { border-color: #4b5a75; background: #0d1325; }
+  .card :focus-visible { outline: 3px solid #a5f9da; outline-offset: 3px; }
+  .card .room.on, .card .chip.on { border-color: #93f4d2; background: #315169; }
+  #play:not(:disabled) { background: #93f4d2; color: #102b2a; }
+  #vr:not(:disabled) { background: #ffd785; color: #32210c; }
+  #lobby details { margin: 15px 0; border-block: 1px solid #45536b; padding: 12px 0; }
+  #lobby summary { color: #e1ebf8; font-weight: 700; cursor: pointer; }
+  @media (max-width: 900px) {
+    #lobby { padding: 194px 12px 20px; justify-content: center; }
+    .card { border-radius: 20px; }
+  }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="lobby"><div class="card">
-  <h1>Role<span>VR</span>GO <small style="font-size:13px;background:#3fbf6a;color:#fff;border-radius:8px;padding:2px 8px;vertical-align:middle">0.0.5</small></h1>
+  <h1>Role<span>VR</span>GO</h1>
   <div class="sub">Mundo multiplayer VR de gatos — Gorilla Locomotion, luta, mineração e roleplay. Feito para Oculus Go e Meta Quest.</div>
+  <p class="lobby-feature">🌌 Na Vila, entre no portal do Cânion da Aurora.</p>
   <label for="name">Nome do seu gato</label>
   <input id="name" maxlength="16" autocomplete="off">
   <div id="admRow" style="display:none"><label for="admPw">Senha de admin</label><input id="admPw" type="password" autocomplete="current-password"><div id="admMsg" style="font-size:13px;color:#ffd76a;margin-top:4px">Nome reservado: digite a senha de admin (só na primeira vez neste aparelho).</div></div>
   <label for="lang">Idioma</label>
   <select id="lang"></select>
-  <label>Pelagem</label><div class="row" id="fur"></div>
-  <label>Cor de detalhe</label><div class="row" id="fur2"></div>
-  <label>Olhos</label><div class="row" id="eyes"></div>
-  <label>Padrão</label><div class="row" id="pattern"></div>
-  <label>Idade (roleplay)</label><div class="row" id="age"></div>
-  <label>Avatares prontos</label><div class="row" id="presets"></div>
-  <div id="angelBox" style="display:none"><label>😇 Raça especial (nível 100)</label><div class="row" id="angel"></div></div>
   <div id="roomsBox">
     <label>Sala</label>
     <div id="rooms"></div>
     <div class="row"><input id="code" maxlength="5" placeholder="Código de sala privada" style="flex:1;min-width:150px;text-transform:uppercase"><button class="mini" id="joinCode">Entrar</button><button class="mini" id="newPriv">+ Criar privada</button></div>
     <div id="online"></div>
   </div>
-  <button class="big vr" id="vr" disabled>Verificando VR...</button>
   <button class="big" id="play" disabled>🖥 Jogar no navegador (sem VR)</button>
+  <button class="big vr" id="vr" disabled>Verificando VR...</button>
+  <details>
+    <summary>Personalizar gato</summary>
+    <label>Pelagem</label><div class="row" id="fur"></div>
+    <label>Cor de detalhe</label><div class="row" id="fur2"></div>
+    <label>Olhos</label><div class="row" id="eyes"></div>
+    <label>Padrão</label><div class="row" id="pattern"></div>
+    <label>Idade (roleplay)</label><div class="row" id="age"></div>
+    <label>Avatares prontos</label><div class="row" id="presets"></div>
+    <div id="angelBox" style="display:none"><label>😇 Raça especial (nível 100)</label><div class="row" id="angel"></div></div>
+  </details>
   <button class="big" id="studioBtn" disabled style="background:linear-gradient(90deg,#6a3ad0,#3a6ad0)">🛠 RoleVRGO Studio (criar jogos, scripts e mods)</button>
   <button class="big" id="card" style="background:#4a5cc8" disabled>📱 VR Box / Cardboard (celular)</button>
   <label style="text-transform:none;font-size:14px;color:#dde;display:flex;gap:8px;align-items:center"><input type="checkbox" id="ht" style="width:22px;height:22px"> Rastrear minhas mãos pela câmera (MediaPipe) no VR Box</label>

@@ -6,6 +6,7 @@ import { store } from './util.js';
 const M = (root, scale, prog, bpm, bell, o) => Object.assign({ root, scale, prog, bpm, bell }, o || {});
 const MAJ = [0, 2, 4, 7, 9], MIN = [0, 3, 5, 7, 10], LYD = [0, 2, 4, 6, 7, 9, 11], DOR = [0, 2, 3, 5, 7, 9, 10], PHR = [0, 1, 4, 5, 7, 8, 10];
 const MOODS = {
+  aurora: M(62, LYD, [0, 7, 9, 4], 80, 0.24, { bright: 1, arp: 1 }),
   village: M(60, MAJ, [0, 5, 7, 5], 76, 0.45), forest: M(57, MIN, [0, 3, 7, 5], 60, 0.3), mine: M(50, MIN, [0, 0, 3, 5], 52, 0.18, { dark: 1 }),
   desert: M(52, PHR, [0, 1, 0, 5], 64, 0.3), snow: M(65, LYD, [0, 7, 2, 7], 58, 0.5), arena: M(50, DOR, [0, 5, 3, 7], 96, 0.35),
   castle: M(55, DOR, [0, 7, 5, 3], 68, 0.3), city: M(58, MAJ, [0, 9, 5, 7], 88, 0.4), island: M(67, MAJ, [0, 5, 0, 7], 84, 0.55),
@@ -25,6 +26,7 @@ export const music = {
   tick() {
     const n = audioNodes(); if (!n || !this.mood || !this.on || n.ctx.state !== 'running') { if (n) this.t = n.ctx.currentTime + 0.3; return; }
     const ctx = n.ctx, m = this.mood, spb = 60 / m.bpm;
+    if (this.t < ctx.currentTime - 0.1) this.t = ctx.currentTime + 0.04;
     while (this.t < ctx.currentTime + 0.5) {
       const t = this.t, b = this.beat;
       if (b % 8 === 0) { const deg = m.prog[(b / 8) % m.prog.length]; for (const iv of [0, 7, m.bright ? 16 : 15, m.bright ? 23 : 19]) this.pad(m.root - 12 + deg + iv - (iv > 12 ? 12 : 0), t, spb * 8.4, m); }
