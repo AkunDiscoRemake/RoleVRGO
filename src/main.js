@@ -52,10 +52,10 @@ perf.onApply((p) => {
 // ---------- prévia do gato no lobby ----------
 const pv = new THREE.Scene();
 pv.background = new THREE.Color(0x1a2646);
-pv.add(new THREE.HemisphereLight(0xe4fffd, 0x654977, 2.7));
-const pl = new THREE.DirectionalLight(0xffdfa9, 2.1);
-pl.position.set(2, 3, 4); pv.add(pl);
-const rim = new THREE.DirectionalLight(0x76dbff, 1.6);
+pv.add(new THREE.HemisphereLight(0xe4fffd, 0x654977, 2.35));
+const pl = new THREE.DirectionalLight(0xffe2c1, 1.83);
+pl.position.set(-2, 3, 4); pv.add(pl);
+const rim = new THREE.DirectionalLight(0x83d7ff, 1.55);
 rim.position.set(-2, 2, -4); pv.add(rim);
 const stage = new THREE.Group();
 pv.add(stage);

@@ -57,20 +57,46 @@ function rgb(hex, mul) { _c.set(hex); const m = mul == null ? 1 : mul; return [M
 class Builder {
   constructor(hs) { this.hs = hs || 1; this.pos = []; this.nrm = []; this.col = []; this.part = []; this.piv = []; this.idx = []; }
   add(geo, c, part, pivot, weight) {
-    const g = geo.index ? geo.toNonIndexed() : geo; const p = g.attributes.position, n = g.attributes.normal, base = this.pos.length / 3;
+    const p = geo.attributes.position, n = geo.attributes.normal, base = this.pos.length / 3;
     for (let i = 0; i < p.count; i++) {
-      if (this.hs !== 1 && (part === 1 || part === 5)) { const k = this.hs; this.pos.push(pivot[0] + (p.getX(i) - pivot[0]) * k, pivot[1] + (p.getY(i) - pivot[1]) * k, pivot[2] + (p.getZ(i) - pivot[2]) * k); } else this.pos.push(p.getX(i), p.getY(i), p.getZ(i)); this.nrm.push(n.getX(i), n.getY(i), n.getZ(i)); this.col.push(c[0], c[1], c[2]);
-      let w = weight == null ? (this.accW || 1) : weight; // accW = 2 marca acessórios/roupas (derretem no infectado)
-      if (weight === 'tail') w = clamp((p.getZ(i) - pivot[2]) / 0.34 + (p.getY(i) - pivot[1]) / 0.5, 0, 1.4);
-      this.part.push(part, w); this.piv.push(pivot[0], pivot[1], pivot[2]); this.idx.push(base + i);
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      if (this.hs !== 1 && (part === 1 || part >= 5)) { const k = this.hs; this.pos.push(pivot[0] + (x - pivot[0]) * k, pivot[1] + (y - pivot[1]) * k, pivot[2] + (z - pivot[2]) * k); } else this.pos.push(x, y, z);
+      this.nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+      const color = typeof c === 'function' ? c(x, y, z) : c; this.col.push(color[0], color[1], color[2]);
+      let w = weight == null ? (part === 6 ? this.hs : this.accW || 1) : weight; // accW = 2 marca acessórios/roupas (derretem no infectado)
+      if (weight === 'tail') w = clamp((z - pivot[2]) / 0.47 + (y - pivot[1]) / 0.65, 0, 1.35);
+      this.part.push(part, w); this.piv.push(pivot[0], pivot[1], pivot[2]);
     }
-    geo.dispose(); if (g !== geo) g.dispose();
+    if (geo.index) for (const i of geo.index.array) this.idx.push(base + i);
+    else for (let i = 0; i < p.count; i++) this.idx.push(base + i);
+    geo.dispose();
   }
   box(w, h, d, x, y, z, c, part, pivot, weight, rx, rz) {
     const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(x, y, z); this.add(g, c, part || 0, pivot || [0, 0, 0], weight);
   }
   cone(r, h, seg, x, y, z, c, part, pivot, ry) { const g = new THREE.ConeGeometry(r, h, seg); if (ry) g.rotateY(ry); g.translate(x, y, z); this.add(g, c, part || 0, pivot || [0, 0, 0]); }
   cyl(rt, rb, h, seg, x, y, z, c, part, pivot) { const g = new THREE.CylinderGeometry(rt, rb, h, seg); g.translate(x, y, z); this.add(g, c, part || 0, pivot || [0, 0, 0]); }
+  oval(w, h, d, x, y, z, color, part = 0, pivot = [0, 0, 0], tilt = 0, segments = 10) {
+    const g = new THREE.SphereGeometry(1, segments, Math.max(4, segments / 2));
+    g.scale(w, h, d);
+    if (tilt) g.rotateZ(tilt);
+    g.translate(x, y, z); this.add(g, color, part, pivot);
+  }
+  rounded(w, h, d, r, x, y, z, color, part = 0, pivot = [0, 0, 0]) {
+    const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3);
+    const p = g.attributes.position, normals = g.attributes.normal;
+    const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
+    for (let i = 0; i < p.count; i++) {
+      const px = p.getX(i), py = p.getY(i), pz = p.getZ(i);
+      const nx = Math.abs(px) > 0.49 ? Math.sign(px) : 0;
+      const ny = Math.abs(py) > 0.49 ? Math.sign(py) : 0;
+      const nz = Math.abs(pz) > 0.49 ? Math.sign(pz) : 0;
+      const orbit = r / Math.hypot(nx, ny, nz);
+      p.setXYZ(i, x + px * 2 * hx + nx * orbit, y + py * 2 * hy + ny * orbit, z + pz * 2 * hz + nz * orbit);
+      normals.setXYZ(i, nx * orbit / r, ny * orbit / r, nz * orbit / r);
+    }
+    this.add(g, color, part, pivot);
+  }
   build(big) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
@@ -78,7 +104,8 @@ class Builder {
     g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.col), 3, true));
     g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(this.part), 2));
     g.setAttribute('aPivot', new THREE.BufferAttribute(new Float32Array(this.piv), 3));
-    g.boundingSphere = big ? new THREE.Sphere(new THREE.Vector3(0, 1.5, -2), 6) : new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 1.1);
+    g.setIndex(this.idx);
+    g.boundingSphere = big ? new THREE.Sphere(new THREE.Vector3(0, 1.5, -2), 6) : new THREE.Sphere(new THREE.Vector3(0, 0.7, 0), 1.25);
     return g;
   }
 }
@@ -90,9 +117,15 @@ export const ANGEL_LOOK = { fur: '#e3a35e', fur2: '#f4e6cc', pattern: 3, eyes: '
 let _wingGeo = null, _kbGeo = null; const _angelMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2418 });
 function angelGeos() {
   if (_wingGeo) return; let b = new Builder();
-  for (let i = 0; i < 5; i++) { const L = 0.5 - i * 0.07; b.box(L, 0.05, 0.11, L / 2, -i * 0.065, i * 0.012, i % 2 ? [236, 236, 244] : [255, 255, 255], 0, null, null, 0, -i * 0.13); }
-  b.box(0.16, 0.05, 0.08, 0.5, 0.0, 0, [255, 236, 170], 0); _wingGeo = b.build(false);
-  b = new Builder(); b.box(0.78, 0.06, 0.26, 0, 0, 0, [32, 32, 38], 0); b.box(0.72, 0.025, 0.13, 0, 0.04, 0.04, [248, 248, 248], 0);
+  b.oval(0.225, 0.096, 0.061, 0.17, 0.014, 0, [240, 226, 241], 0, [0, 0, 0], 0.26);
+  for (let i = 0; i < 7; i++) {
+    const length = 0.27 - i * 0.021;
+    b.oval(length, 0.039, 0.039, 0.31 - i * 0.034, 0.018 - i * 0.038, i * 0.008,
+      i < 2 ? [255, 240, 195] : i % 2 ? [225, 220, 250] : [255, 251, 248], 0, [0, 0, 0], 0.14 - i * 0.125);
+  }
+  for (let i = 0; i < 4; i++) b.oval(0.13, 0.032, 0.026, 0.19 + i * 0.065, -0.021 + i * 0.028, -0.051, [255, 250, 237], 0, [0, 0, 0], 0.18);
+  _wingGeo = b.build(false);
+  b = new Builder(); b.rounded(0.78, 0.068, 0.26, 0.023, 0, 0, 0, [32, 32, 43]); b.box(0.72, 0.023, 0.13, 0, 0.04, 0.04, [248, 248, 248], 0);
   for (let i = 0; i < 13; i++) { if (i % 7 === 2 || i % 7 === 6) continue; b.box(0.03, 0.03, 0.07, -0.33 + i * 0.055, 0.06, 0.005, [20, 20, 22], 0); }
   b.box(0.18, 0.012, 0.07, -0.22, 0.04, -0.08, [70, 200, 120], 0); b.box(0.05, 0.03, 0.05, 0.25, 0.045, -0.08, [220, 70, 70], 0); _kbGeo = b.build(false);
 }
@@ -109,23 +142,22 @@ export function buildCatGeometry(look, extra) {
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const tailC = pt === 2 ? rgb(look.fur2, 0.55) : fur, earC = pt === 2 ? rgb(look.fur2, 0.55) : fur;
   const NECK = [0, 0.74, 0];
-  // tronco
-  b.box(0.36, 0.42, 0.28, 0, 0.53, 0, fur, 0);
-  if (pt === 1) b.box(0.24, 0.3, 0.02, 0, 0.5, -0.145, f2, 0);
-  if (pt === 3) for (let i = 0; i < 3; i++) b.box(0.37, 0.045, 0.2, 0, 0.42 + i * 0.11, 0.05, dark, 0);
-  if (pt === 4) { b.box(0.16, 0.16, 0.02, 0.1, 0.6, 0.145, f2, 0); b.box(0.02, 0.18, 0.14, 0.185, 0.5, -0.02, rgb('#3b3b45'), 0); b.box(0.02, 0.14, 0.12, -0.185, 0.58, 0.04, f2, 0); }
+  // A mesma base esculpida recebe todas as pelagens, roupas e proporções.
+  b.oval(0.187, 0.248, 0.151, 0, 0.513, 0.002, coatColor(pt, fur, f2, false), 0, [0, 0, 0], 0, 18);
+  b.oval(0.137, 0.085, 0.121, 0, 0.695, -0.005, fur);
   b.accW = 2; outfit(b, angel ? 15 : look.outfit); b.accW = 0;
-  // coleira
-  b.box(0.3, 0.035, 0.26, 0, 0.745, 0, [200, 60, 70], 0); b.box(0.05, 0.05, 0.03, 0, 0.72, -0.14, [240, 200, 60], 0);
-  // cabeça
-  b.box(0.44, 0.36, 0.36, 0, 0.94, -0.02, fur, 1, NECK);
-  b.box(0.2, 0.12, 0.05, 0, 0.86, -0.21, pt === 1 || pt === 4 ? f2 : pt === 2 ? rgb(look.fur2, 0.5) : rgb(look.fur, 1.12), 1, NECK);
-  b.box(0.05, 0.035, 0.02, 0, 0.9, -0.24, pink, 1, NECK);
+  const collar = new THREE.TorusGeometry(0.128, 0.017, 5, 16);
+  collar.rotateX(Math.PI / 2); collar.scale(1.02, 1, 0.94); collar.translate(0, 0.735, 0);
+  b.add(collar, special ? rgb(special.trim) : [194, 65, 88], 0, [0, 0, 0]);
+  b.oval(0.029, 0.034, 0.016, 0, 0.698, -0.135, [235, 185, 75]);
+  b.oval(0.021, 0.008, 0.004, 0, 0.704, -0.15, [255, 230, 144]);
+  b.oval(0.233, 0.202, 0.185, 0, 0.945, -0.02, coatColor(pt, fur, f2, true), 1, NECK, 0, 22);
+  faceDetails(b, pt, { fur, dark, detail: f2, eye, black, pink, ear: earC }, NECK, !LZ && !look.inf, !look.inf);
   if (LZ) { // olhos de laser: olhos brilhando (parte 5 = acompanha a cabeça e não recebe sombra) + feixes
     b.box(0.09, 0.1, 0.02, -0.11, 0.99, -0.205, LZ, 5, NECK); b.box(0.09, 0.1, 0.02, 0.11, 0.99, -0.205, LZ, 5, NECK);
     for (const sx of [-1, 1]) { const L = 5, g = new THREE.BoxGeometry(0.035, 0.035, L); g.translate(0, 0, -L / 2); g.rotateX(0.42); g.rotateY(-sx * 0.32); g.translate(sx * 0.11, 0.99, -0.22); b.add(g, LZ, 5, NECK);
       const g2 = new THREE.BoxGeometry(0.012, 0.012, L); g2.translate(0, 0, -L / 2); g2.rotateX(0.42); g2.rotateY(-sx * 0.32); g2.translate(sx * 0.11, 0.99, -0.225); b.add(g2, [255, 255, 255], 5, NECK); }
-  } else if (!look.inf) { b.box(0.075, 0.09, 0.02, -0.11, 0.99, -0.205, eye, 1, NECK); b.box(0.075, 0.09, 0.02, 0.11, 0.99, -0.205, eye, 1, NECK); }
+  }
   if (look.inf) { // ☢ sintomas: olhos brilhando em órbitas escuras, sobrancelhas de raiva, bocarra com dentes enormes, veias e baba tóxica
     const TOX = [70, 235, 35], DK = [22, 16, 22];
     for (const sx of [-1, 1]) { b.box(0.11, 0.12, 0.016, sx * 0.11, 0.985, -0.199, DK, 1, NECK); if (!LZ) b.box(0.075, 0.045, 0.02, sx * 0.11, 0.98, -0.21, TOX, 5, NECK); b.box(0.11, 0.028, 0.02, sx * 0.105, 1.055, -0.212, DK, 1, NECK, null, 0, sx * 0.45);
@@ -136,23 +168,16 @@ export function buildCatGeometry(look, extra) {
     b.box(0.016, 0.1, 0.016, 0.06, 0.76, -0.232, TOX, 5, NECK); b.box(0.014, 0.06, 0.014, -0.03, 0.78, -0.232, TOX, 5, NECK);
     b.box(0.06, 0.06, 0.012, 0.1, 0.6, -0.15, TOX, 5); b.box(0.045, 0.045, 0.012, -0.12, 0.48, -0.15, TOX, 5); b.box(0.012, 0.05, 0.05, 0.185, 0.55, 0.02, TOX, 5); b.box(0.05, 0.05, 0.012, -0.05, 0.62, 0.146, TOX, 5);
   }
-  if (!LZ && !look.inf) { b.box(0.03, 0.075, 0.02, -0.11, 0.99, -0.215, black, 1, NECK); b.box(0.03, 0.075, 0.02, 0.11, 0.99, -0.215, black, 1, NECK); }
-  if (pt === 3) { b.box(0.05, 0.02, 0.2, -0.09, 1.125, -0.05, dark, 1, NECK); b.box(0.05, 0.02, 0.2, 0, 1.125, -0.05, dark, 1, NECK); b.box(0.05, 0.02, 0.2, 0.09, 1.125, -0.05, dark, 1, NECK); }
-  if (pt === 4) b.box(0.2, 0.2, 0.02, 0.12, 1.02, 0.165, rgb('#3b3b45'), 1, NECK);
-  // orelhas (o cachorrinho tem orelhas caídas, focinho escuro e rugas na testa)
-  if (pt >= 6) { const tri = pt === 7, mz = tri ? [242, 238, 232] : [110, 92, 100]; if (tri) { const tan = [196, 140, 92]; b.box(0.05, 0.2, 0.012, 0, 1.0, -0.212, mz, 1, NECK); for (const sx of [-1, 1]) b.box(0.07, 0.06, 0.012, sx * 0.1, 0.93, -0.212, tan, 1, NECK); b.box(0.22, 0.24, 0.02, 0, 0.62, -0.15, mz, 0); } for (const sx of [-1, 1]) b.box(0.09, 0.15, 0.03, sx * 0.2, 1.06, -0.03, dark, 1, NECK, 1, 0, sx * 0.25); b.box(0.17, 0.11, 0.07, 0, 0.88, -0.22, mz, 1, NECK); b.box(0.06, 0.035, 0.02, 0, 0.92, -0.258, [40, 32, 36], 1, NECK); if (!tri) for (let i = 0; i < 3; i++) b.box(0.16 - i * 0.03, 0.012, 0.012, 0, 1.06 + i * 0.03, -0.205, dark, 1, NECK); } else {
-  b.cone(0.085, 0.16, 4, -0.14, 1.19, -0.02, earC, 1, NECK, Math.PI / 4); b.cone(0.085, 0.16, 4, 0.14, 1.19, -0.02, earC, 1, NECK, Math.PI / 4);
-  b.cone(0.045, 0.1, 4, -0.14, 1.17, -0.05, pink, 1, NECK, Math.PI / 4); b.cone(0.045, 0.1, 4, 0.14, 1.17, -0.05, pink, 1, NECK, Math.PI / 4);
-  // bigodes
-  b.box(0.16, 0.008, 0.008, -0.2, 0.88, -0.2, [245, 245, 245], 1, NECK); b.box(0.16, 0.008, 0.008, 0.2, 0.88, -0.2, [245, 245, 245], 1, NECK); }
-  // pernas (patas traseiras; sem braços — as mãos são bolinhas flutuantes)
-  const HL = [-0.1, 0.34, 0], HR = [0.1, 0.34, 0];
-  b.box(0.13, 0.26, 0.15, -0.1, 0.21, 0, legC, 2, HL); b.box(0.15, 0.09, 0.2, -0.1, 0.045, -0.03, pawC, 2, HL);
-  b.box(0.13, 0.26, 0.15, 0.1, 0.21, 0, legC, 3, HR); b.box(0.15, 0.09, 0.2, 0.1, 0.045, -0.03, pawC, 3, HR);
-  // cauda
-  const TB = [0, 0.4, 0.13];
-  b.box(0.07, 0.07, 0.2, 0, 0.42, 0.22, tailC, 4, TB, 'tail'); b.box(0.07, 0.2, 0.07, 0, 0.52, 0.34, tailC, 4, TB, 'tail');
-  b.box(0.075, 0.14, 0.075, 0, 0.68, 0.36, pt === 3 || pt === 2 ? dark : pt === 1 || pt === 5 ? f2 : tailC, 4, TB, 'tail');
+  // Patas com dedos, tornozelos afunilados e cauda contínua.
+  for (const side of [-1, 1]) {
+    const hip = [side * 0.103, 0.34, 0], part = side < 0 ? 2 : 3;
+    b.oval(0.075, 0.154, 0.077, hip[0], 0.20, 0.008, legC, part, hip, side * 0.045);
+    b.oval(0.081, 0.058, 0.115, hip[0], 0.058, -0.033, pawC, part, hip);
+    for (let toe = -1; toe <= 1; toe++) {
+      b.oval(0.027, 0.029, 0.036, hip[0] + toe * 0.038, 0.048, -0.119, pawC, part, hip, 0, 6);
+    }
+  }
+  sculptTail(b, pt, tailC, dark, f2);
   // chapéus (presos à cabeça)
   b.accW = 2; const H = look.hat, top = 1.12;
   if (H === 1) { b.cyl(0.2, 0.2, 0.02, 10, 0, top + 0.01, -0.02, [28, 28, 34], 1, NECK); b.cyl(0.12, 0.12, 0.2, 10, 0, top + 0.11, -0.02, [28, 28, 34], 1, NECK); b.cyl(0.123, 0.123, 0.04, 10, 0, top + 0.05, -0.02, [190, 40, 50], 1, NECK); }
@@ -193,11 +218,111 @@ export function buildCatGeometry(look, extra) {
   return b.build(!!LZ);
 }
 
+function coatColor(pattern, fur, detail, head) {
+  const ease = THREE.MathUtils.smoothstep;
+  return (x, y, z) => {
+    const side = Math.abs(x);
+    const front = 1 - ease(z, head ? -0.154 : -0.08, head ? -0.059 : 0.002);
+    let mask = 0, shade = 0.92 + 0.12 * ease(y, head ? 0.77 : 0.32, head ? 1.12 : 0.73);
+    if (pattern === 1 || pattern === 5) mask = front * (1 - ease(side, 0.075, 0.156)) * (1 - ease(y, head ? 0.89 : 0.64, head ? 0.98 : 0.79));
+    if (pattern === 2 && head) mask = front * (1 - ease(Math.hypot(x, (y - 0.935) * 0.9), 0.08, 0.22)) * 0.95;
+    if (pattern === 3) {
+      const wave = head ? Math.cos(x * 77 + (z + 0.06) * 10) : Math.cos(y * 49 + x * x * 110);
+      mask = ease(wave, 0.16, 0.72) * (head ? ease(y, 0.99, 1.105) : ease(z, -0.135, 0.06));
+      shade *= 1 - 0.36 * mask; mask = 0;
+    }
+    if (pattern === 4) mask = ease(Math.sin(x * 27 + y * 13) + Math.cos(z * 18 - y * 17), 0.48, 0.93);
+    if (pattern === 7) mask = front * (1 - ease(side, head ? 0.023 : 0.075, head ? 0.045 : 0.15));
+    return fur.map((channel, i) => Math.min(255, (channel + (detail[i] - channel) * mask) * shade));
+  };
+}
+
+function sculptEar(b, side, coat, inside, neck) {
+  const rim = [[0.073, 1.078, -0.10], [0.11, 1.204, -0.046], [0.191, 1.31, -0.002], [0.226, 1.294, 0.003], [0.237, 1.166, -0.01], [0.22, 1.083, -0.029]];
+  const points = [...rim.map(([x,y,z]) => [side * x, y, z]), [side * 0.166, 1.164, -0.07], [side * 0.175, 1.162, 0.065]];
+  const faces = [];
+  for (let i = 0; i < rim.length; i++) {
+    const next = (i + 1) % rim.length;
+    faces.push(...(side > 0 ? [i, next, 6, next, i, 7] : [next, i, 6, i, next, 7]));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+  g.setIndex(faces); g.computeVertexNormals(); b.add(g, coat, 1, neck);
+  const lining = new THREE.BufferGeometry();
+  lining.setAttribute('position', new THREE.Float32BufferAttribute([
+    side * 0.116, 1.115, -0.084, side * 0.194, 1.255, -0.035,
+    side * 0.213, 1.124, -0.052, side * 0.165, 1.158, -0.075
+  ], 3));
+  lining.setIndex(side > 0 ? [0,1,3,1,2,3,2,0,3] : [1,0,3,2,1,3,0,2,3]);
+  lining.computeVertexNormals(); b.add(lining, inside, 1, neck);
+}
+
+function faceDetails(b, pattern, c, neck, normalEyes, friendly) {
+  const dog = pattern >= 6;
+  const muzzle = dog ? (pattern === 7 ? [235, 223, 207] : [119, 88, 90])
+    : pattern === 1 || pattern === 4 || pattern === 2 ? c.detail : c.fur.map((v) => Math.min(255, v + 24));
+  for (const side of [-1, 1]) {
+    if (dog) {
+      b.oval(0.071, 0.127, 0.046, side * 0.213, 1.075, -0.007, c.dark, 1, neck, side * 0.31);
+      b.oval(0.038, 0.067, 0.016, side * 0.235, 1.031, -0.042, c.pink, 1, neck, side * 0.3, 8);
+    } else {
+      sculptEar(b, side, c.ear, c.pink, neck);
+    }
+    if (normalEyes) {
+      const x = side * 0.099, tilt = -side * 0.08;
+      b.oval(0.053, 0.065, 0.020, x, 0.987, -0.190, c.dark, 6, neck, tilt, 12);
+      b.oval(0.046, 0.055, 0.019, x, 0.987, -0.200, [247, 239, 227], 6, neck, tilt, 12);
+      b.oval(0.032, 0.049, 0.012, x - side * 0.003, 0.989, -0.214, c.eye, 6, neck, 0, 12);
+      b.oval(dog ? 0.016 : 0.013, 0.037, 0.007, x - side * 0.003, 0.99, -0.224, c.black, 6, neck, 0, 8);
+      b.oval(0.009, 0.011, 0.004, x - 0.010, 1.012, -0.230, [255, 255, 255], 6, neck, 0, 6);
+    }
+    if (!friendly) continue;
+    b.oval(0.074, 0.052, dog ? 0.062 : 0.049, side * 0.053, 0.867, -0.195, muzzle, 1, neck, side * 0.08);
+    if (!dog) {
+      for (let i = 0; i < 3; i++) {
+        b.oval(0.005, 0.005, 0.004, side * (0.075 + i * 0.018), 0.865 + (i % 2) * 0.011, -0.236 + i * 0.005, c.dark, 1, neck, 0, 5);
+        b.oval(0.107 - i * 0.009, 0.0043, 0.0043, side * 0.199, 0.885 - i * 0.021, -0.206 + i * 0.005, [238, 226, 219], 1, neck, side * (0.19 - i * 0.18), 7);
+      }
+    }
+    b.oval(0.033, 0.005, 0.006, side * 0.031, 0.838, -0.232, c.dark, 1, neck, side * 0.24, 8);
+  }
+  if (friendly) {
+    b.oval(dog ? 0.036 : 0.028, 0.018, 0.015, 0, 0.895, dog ? -0.262 : -0.244, dog ? c.black : c.pink, 1, neck, 0, 10);
+    b.oval(0.017, 0.004, 0.004, -0.005, 0.902, dog ? -0.276 : -0.258, dog ? [105, 95, 104] : [255, 195, 200], 1, neck, 0, 7);
+    b.oval(0.006, 0.025, 0.005, 0, 0.86, -0.24, c.dark, 1, neck, 0, 7);
+  }
+  if (dog && pattern === 6) {
+    for (let i = 0; i < 2; i++) b.oval(0.07 - 0.014 * i, 0.006, 0.008, 0, 1.072 + i * 0.025, -0.171 + i * 0.02, c.dark, 1, neck, 0, 8);
+  }
+}
+
+function sculptTail(b, pattern, coat, dark, detail) {
+  const pivot = [0, 0.393, 0.116];
+  const coords = pattern >= 6
+    ? [pivot, [0.015,0.45,0.22], [0.04,0.54,0.29], [0.065,0.62,0.26], [0.073,0.6,0.19]]
+    : [pivot, [0.02,0.408,0.24], [0.085,0.46,0.36], [0.12,0.60,0.405], [0.073,0.753,0.424], [0.013,0.787,0.463]];
+  const curve = new THREE.CatmullRomCurve3(coords.map((p) => new THREE.Vector3(...p)));
+  const lengthSegments = 16, sides = 8;
+  const g = new THREE.TubeGeometry(curve, lengthSegments, 0.052, sides);
+  const p = g.attributes.position, data = [];
+  for (let i = 0; i <= lengthSegments; i++) {
+    const t = i / lengthSegments, center = curve.getPointAt(t);
+    const radius = (1 - 0.38 * t) * (1 - 0.94 * THREE.MathUtils.smoothstep(t, 0.79, 1));
+    const color = pattern === 3 && (i % 5 >= 3 || i > 12) || pattern === 2 && i >= 8 ? dark : (pattern === 1 || pattern === 5 || pattern === 7) && i >= 12 ? detail : coat;
+    for (let j = 0; j <= sides; j++) {
+      const at = i * (sides + 1) + j;
+      p.setXYZ(at, center.x + (p.getX(at) - center.x) * radius, center.y + (p.getY(at) - center.y) * radius, center.z + (p.getZ(at) - center.z) * radius);
+      data.push(color);
+    }
+  }
+  let at = 0; b.add(g, () => data[at++], 4, pivot, 'tail');
+}
+
 function specialOutfit(b, skin, neck) {
   const cloth = rgb(skin.cloth), trim = rgb(skin.trim), glow = rgb(skin.glow);
   const lunar = skin.id === 'lua-vip', eclipse = skin.id === 'eclipse-vip';
   b.accW = 2;
-  b.box(0.39, 0.39, 0.31, 0, 0.53, 0.005, cloth, 0);
+  b.rounded(0.411, 0.41, 0.315, 0.038, 0, 0.529, 0.005, cloth);
   b.box(0.43, 0.09, 0.35, 0, 0.68, 0.015, trim, 0);
   b.box(0.39, 0.04, 0.33, 0, 0.37, 0.01, trim, 0);
   b.box(0.085, 0.085, 0.027, 0, 0.58, -0.165, glow, 0, null, null, 0, Math.PI / 4);
@@ -220,12 +345,31 @@ function specialOutfit(b, skin, neck) {
     if (eclipse) b.cone(0.025, 0.1, 4, side * 0.09, 0.83, -0.238, glow, 1, neck, 0);
   }
   if (lunar) {
-    const crown = new THREE.TorusGeometry(0.104, 0.017, 5, 17, Math.PI * 1.46);
+    const crown = new THREE.TorusGeometry(0.119, 0.018, 6, 22, Math.PI * 1.43);
     crown.rotateZ(Math.PI * 0.10); crown.translate(0, 1.31, -0.15);
     b.add(crown, glow, 5, neck);
+    b.oval(0.026, 0.041, 0.018, 0.036, 1.317, -0.161, trim, 5, neck);
+    for (const side of [-1, 1]) {
+      b.oval(0.117, 0.063, 0.136, side * 0.195, 0.669, 0.01, trim, 0, [0, 0, 0], side * -0.23);
+      for (let i = 0; i < 3; i++) b.oval(0.013, 0.014, 0.012, side * (0.132 + i * 0.044), 0.659 - i * 0.014, -0.119, glow, 0, [0, 0, 0], 0, 6);
+    }
+  } else if (eclipse) {
+    b.oval(0.117, 0.087, 0.111, -0.204, 0.667, 0.061, cloth, 0, [0, 0, 0], -0.29);
+    b.oval(0.091, 0.065, 0.113, 0.195, 0.659, 0.052, trim, 0, [0, 0, 0], 0.24);
+    for (const side of [-1, 1]) {
+      const panel = new THREE.ConeGeometry(0.079, 0.34, 4);
+      panel.rotateX(Math.PI - 0.37); panel.translate(side * 0.14, 0.414, 0.213);
+      b.add(panel, cloth, 0, [0, 0, 0]);
+      b.box(0.065, 0.016, 0.02, side * 0.11, 1.085, -0.192, glow, 1, neck, null, 0, side * 0.40);
+    }
+    b.oval(0.025, 0.037, 0.011, 0, 1.12, -0.194, glow, 5, neck);
   } else {
-    b.box(0.34, 0.065, 0.034, 0, 1.06, -0.235, trim, 1, neck);
-    b.box(0.072, 0.072, 0.03, 0, 1.115, -0.255, glow, 5, neck, null, 0, Math.PI / 4);
+    for (const side of [-1, 1]) {
+      b.oval(0.103, 0.05, 0.125, side * 0.2, 0.662, 0.01, trim, 0, [0, 0, 0], side * -0.28);
+      b.box(0.10, 0.18, 0.02, side * 0.101, 0.50, -0.167, glow, 0, null, null, 0, side * 0.28);
+    }
+    const crest = new THREE.OctahedronGeometry(0.052);
+    crest.scale(1, 1.3, 0.48); crest.translate(0, 1.137, -0.143); b.add(crest, glow, 5, neck);
   }
   b.accW = 0;
 }
@@ -234,7 +378,7 @@ function specialOutfit(b, skin, neck) {
 function outfit(b, o) {
   if (!o) return;
   const W = [245, 245, 248], R = [200, 40, 52], Gn = [36, 132, 70], HL = [-0.1, 0.34, 0], HR = [0.1, 0.34, 0];
-  const body = (c, top, bot) => { const t = top || 0.74, bo = bot || 0.32, h = t - bo; b.box(0.39, h, 0.31, 0, bo + h / 2, 0, c, 0); };
+  const body = (c, top, bot) => { const t = top || 0.74, bo = bot || 0.32, h = t - bo; b.rounded(0.40, h, 0.323, 0.034, 0, bo + h / 2, 0, c); };
   const band = (c, y) => b.box(0.4, 0.045, 0.32, 0, y, 0, c, 0);
   const legs = (c, y0) => { const yy = y0 == null ? 0.1 : y0, h = 0.34 - yy; b.box(0.145, h, 0.165, -0.1, yy + h / 2, 0, c, 2, HL); b.box(0.145, h, 0.165, 0.1, yy + h / 2, 0, c, 3, HR); };
   if (o === 1) { body(R); band(W, 0.73); band(W, 0.345); // suéter vermelho com flocos brancos
@@ -255,6 +399,12 @@ function outfit(b, o) {
     for (const sx of [-1, 1]) { b.box(0.012, 0.3, 0.012, sx * 0.07, 0.5, -0.16, D, 0); b.box(0.09, 0.14, 0.17, sx * 0.235, 0.63, -0.02, B, 0); b.box(0.095, 0.02, 0.175, sx * 0.235, 0.565, -0.02, D, 0); b.box(0.12, 0.05, 0.02, sx * 0.07, 0.725, -0.165, B, 0, null, null, 0, sx * 0.5); }
     b.box(0.4, 0.02, 0.32, 0, 0.44, 0, D, 0); }
   else if (o === 10) { const P = [170, 200, 255]; body(P); for (let i = 0; i < 4; i++) b.box(0.4, 0.03, 0.32, 0, 0.38 + i * 0.1, 0, [255, 255, 255], 0); legs(P, 0.1); }
+  if ([1, 2, 3, 4, 8, 9, 11, 12, 13, 15].includes(o)) {
+    const seam = [4, 8, 11, 15].includes(o) ? [192, 190, 215] : [140, 123, 153];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) b.oval(0.004, 0.01, 0.004, side * 0.156, 0.54 + i * 0.031, -0.145, seam, 0, [0, 0, 0], side * -0.28, 5);
+    }
+  }
 }
 
 function makeCatMaterial() {
@@ -263,21 +413,33 @@ function makeCatMaterial() {
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLegs = u.uLegs; sh.uniforms.uHead = u.uHead; sh.uniforms.uTail = u.uTail; sh.uniforms.uInfect = u.uInfect; sh.uniforms.uTime = u.uTime; sh.uniforms.uBurnt = u.uBurnt;
-    sh.vertexShader = 'attribute vec2 aPart;\nvarying float vGlow;\nvarying float vMelt;\nuniform float uInfect;\nuniform float uTime;\nattribute vec3 aPivot;\nuniform vec2 uLegs;\nuniform vec2 uHead;\nuniform float uTail;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
+    const rotate = [
+      'vec3 catRotate(vec3 v) {',
+      '  if (aPart.x < 0.5) return v;',
+      '  if (aPart.x < 1.5 || aPart.x > 4.5) {',
+      '    float c = cos(uHead.y), s = sin(uHead.y); v = vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);',
+      '    c = cos(uHead.x); s = sin(uHead.x); return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);',
+      '  }',
+      '  if (aPart.x < 3.5) {',
+      '    float a = aPart.x < 2.5 ? uLegs.x : uLegs.y; float c = cos(a), s = sin(a);',
+      '    return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);',
+      '  }',
+      '  float a = uTail * aPart.y; float c = cos(a), s = sin(a);',
+      '  return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);',
+      '}'
+    ].join('\n');
+    sh.vertexShader = 'attribute vec2 aPart;\nvarying float vGlow;\nvarying float vMelt;\nuniform float uInfect;\nuniform float uTime;\nattribute vec3 aPivot;\nuniform vec2 uLegs;\nuniform vec2 uHead;\nuniform float uTail;\n' + rotate + '\n' + sh.vertexShader.replace(
+      '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = catRotate(objectNormal);'
+    ).replace('#include <begin_vertex>', [
       '#include <begin_vertex>',
-      'vGlow = step(4.5, aPart.x);',
+      'vGlow = step(4.5, aPart.x) * (1.0 - step(5.5, aPart.x));',
       'float accM = step(1.5, aPart.y) * uInfect; vMelt = accM;',
       'if (accM > 0.0) { float dr = 0.5 + 0.5 * sin(transformed.x * 37.0 + transformed.z * 23.0); transformed.y -= accM * (0.03 + dr * dr * 0.15) * (0.65 + 0.35 * sin(uTime * 1.3 + transformed.x * 9.0)); transformed.xz += accM * 0.04 * vec2(sin(transformed.y * 29.0 + uTime * 2.1), cos(transformed.y * 23.0 + uTime * 1.7)); }',
-      'vec3 pv = transformed - aPivot;',
-      'if (aPart.x > 0.5) {',
-      '  if (aPart.x < 1.5 || aPart.x > 4.5) { float c = cos(uHead.y), s = sin(uHead.y); pv = vec3(pv.x, pv.y * c - pv.z * s, pv.y * s + pv.z * c); c = cos(uHead.x); s = sin(uHead.x); pv = vec3(pv.x * c + pv.z * s, pv.y, -pv.x * s + pv.z * c); }',
-      '  else if (aPart.x < 3.5) { float a = aPart.x < 2.5 ? uLegs.x : uLegs.y; float c = cos(a), s = sin(a); pv = vec3(pv.x, pv.y * c - pv.z * s, pv.y * s + pv.z * c); }',
-      '  else { float a = uTail * aPart.y; float c = cos(a), s = sin(a); pv = vec3(pv.x * c + pv.z * s, pv.y, -pv.x * s + pv.z * c); }',
-      '}',
-      'transformed = pv + aPivot;'
+      'if (aPart.x > 5.5) { float eyelid = smoothstep(0.0, 0.10, abs(mod(uTime, 4.3) - 0.13)); float eyeY = aPivot.y + 0.248 * aPart.y; transformed.y = eyeY + (transformed.y - eyeY) * mix(0.09, 1.0, eyelid); }',
+      'transformed = catRotate(transformed - aPivot) + aPivot;'
     ].join('\n'));
   };
-  m.customProgramCacheKey = () => 'rvcat';
+  m.customProgramCacheKey = () => 'rvcat-sculpt';
   const prev = m.onBeforeCompile; m.onBeforeCompile = (sh) => { prev(sh); sh.fragmentShader = 'varying float vGlow;\nvarying float vMelt;\nuniform float uInfect;\nuniform float uBurnt;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.5, 0.2))) * vec3(0.32, 0.27, 0.24), uBurnt);\noutgoingLight = mix(outgoingLight, outgoingLight * vec3(0.5, 1.0, 0.3) + vec3(0.03, 0.08, 0.0), vMelt * 0.85);\noutgoingLight = mix(outgoingLight, vColor * 1.5 + 0.12, vGlow);\nfloat rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);\noutgoingLight += rim * (1.0 - vGlow) * mix(vec3(0.3, 0.285, 0.255), vec3(0.2, 0.6, 0.08), uInfect);\n#include <opaque_fragment>'); }; // contorno de luz: destaca os gatos em qualquer cenário
   return m;
 }
