@@ -79,6 +79,7 @@ addEventListener('resize', layoutPreview);
 
 // ---------- lobby (HTML) ----------
 let started = false, chosen = store.get('room', PUBLIC_MAP_ROOM);
+let lobbyReady = false, xrSupport, enteringXR = false;
 let selectedMap = null, directoryTimer = null, mapLoading = false;
 function swatches(el, list, key) { el.innerHTML = ''; list.forEach((c) => { const b = document.createElement('button'); b.className = 'sw' + (look[key] === c ? ' on' : ''); b.style.background = c; b.onclick = () => { look[key] = c; store.set('look', look); setPreview(); swatches(el, list, key); }; el.appendChild(b); }); }
 function buildAngel() { // nível 100: escolher antes de começar se entra como Gato-Anjo (Keyboard Cat) ou com o seu gato normal
@@ -91,7 +92,7 @@ function buildSpecialSkins() {
   const skins = SPECIAL_SKINS.filter((s) => canWearSkin(s, S.d && S.d.level, admin.is));
   $('specialBox').hidden = !skins.length;
   const list = $('specialSkins');
-  list.replaceChildren();
+  list.textContent = '';
   for (const item of [{ id: '', n: 'Visual normal' }, ...skins]) {
     const button = document.createElement('button');
     button.className = 'chip' + ((look.skin || '') === item.id ? ' on' : '');
@@ -111,7 +112,7 @@ function buildLobby() {
 }
 function drawCatModelOptions() {
   const group = $('catModel');
-  group.replaceChildren();
+  group.textContent = '';
   for (const style of CAT_MODEL_STYLES) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -152,7 +153,7 @@ async function refreshPublicMaps() {
   try {
     const publicMaps = await maker.list();
     if (started) return;
-    list.replaceChildren();
+    list.textContent = '';
     if (!publicMaps.length) list.textContent = 'Nenhum mapa público disponível.';
     for (const map of publicMaps) {
       const b = document.createElement('button');
@@ -176,24 +177,50 @@ function showBan(b) {
   document.body.appendChild(el);
 }
 on('banned', (b) => { try { const s = renderer.xr.getSession && renderer.xr.getSession(); if (s) s.end(); } catch (e) { /* ok */ } net.leave(); net.online = false; player.frozen = true; showBan(b); });
+async function beforeDeadline(promise, ms, onTimeout) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => { if (onTimeout) onTimeout(); reject(new Error('Tempo de espera esgotado.')); }, ms);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+function drawVRStatus() {
+  const button = $('vr');
+  button.disabled = !lobbyReady || xrSupport === false || xrSupport === undefined || enteringXR;
+  button.textContent = xrSupport === undefined ? 'Verificando VR...' : xrSupport === false ? 'VR não disponível neste navegador' : xrSupport === null ? 'Tentar entrar em VR' : '🥽 Entrar em VR';
+  $('vr2').style.display = started && !cardboard && !renderer.xr.isPresenting && !button.disabled ? 'block' : 'none';
+}
+async function checkVR() {
+  const xr = navigator.xr;
+  if (!xr || typeof xr.requestSession !== 'function') xrSupport = false;
+  else if (typeof xr.isSessionSupported !== 'function') xrSupport = null;
+  else {
+    try { xrSupport = !!(await beforeDeadline(xr.isSessionSupported('immersive-vr'), 4500)); }
+    catch { xrSupport = null; }
+  }
+  drawVRStatus();
+}
 async function boot() {
   translateDOM(document.body);
+  checkVR();
   const ls = $('lang'); LANGS.forEach((l) => { const o = document.createElement('option'); o.value = l[0]; o.textContent = l[1]; if (l[0] === LANG) o.selected = true; ls.appendChild(o); });
   ls.onchange = () => { setLang(ls.value); store.set('name', $('name').value); location.reload(); };
   buildLobby(); setPreview(); resize();
   const st = $('status');
-  try { st.textContent = 'Carregando modelos (Kenney)...'; await loadModels(); } catch (e) { st.textContent = 'Erro ao carregar os modelos: ' + e.message; return; }
+  try { st.textContent = 'Carregando modelos (Kenney)...'; await beforeDeadline(loadModels(), 30000); } catch (e) { st.textContent = 'Erro ao carregar os modelos: ' + e.message; return; }
   st.textContent = 'Conectando ao servidor...';
   const saved = store.get('save', null);
   try {
-    const prof = await net.init($('name').value, look);
+    const request = new AbortController();
+    const prof = await beforeDeadline(net.init($('name').value, look, request.signal), 10000, () => request.abort());
     S.load(prof.data && Object.keys(prof.data).length ? prof.data : (saved ? saved.d : null));
     if (prof.name && !store.get('name', '')) $('name').value = prof.name;
     if (prof.look && prof.look.fur && !store.get('look', null)) { look = cleanLook(prof.look); buildLobby(); setPreview(); }
     buildAngel();
     if (net.isAdmin) { admin.is = true; admin.ids.add(net.id); } admin.start(); refreshAdm(); buildSpecialSkins(); setPreview();
     net.joinLobby(); on('lobby', () => { if (!started) { drawRooms(roomList); updateMapButtons(); $('online').textContent = net.onlineCount() + ' gato(s) online agora'; } });
-    roomList = await net.rooms(); drawRooms(roomList);
+    net.rooms().then((rooms) => { roomList = rooms; if (!started) drawRooms(roomList); }).catch((e) => console.warn('Salas', e.message));
     st.textContent = 'Conectado ✔  Seu código de amigo: ' + net.friendCode;
   } catch (e) {
     if (e && e.ban) { showBan(e.ban); return; }
@@ -201,9 +228,8 @@ async function boot() {
     st.textContent = '⚠ Sem conexão com o servidor — modo solo offline (progresso salvo só neste aparelho).'; $('roomsBox').style.display = 'none';
   }
   if (/RoleVRGOApp/.test(navigator.userAgent) && $('dlApp')) $('dlApp').style.display = 'none'; $('play').disabled = false; $('card').disabled = false; $('studioBtn').disabled = false;
+  lobbyReady = true; drawVRStatus();
   refreshPublicMaps();
-  if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { if (ok) { $('vr').disabled = false; $('vr').textContent = '🥽 Entrar em VR'; if (started && !cardboard) $('vr2').style.display = 'block'; } else $('vr').textContent = 'VR não disponível neste navegador'; }).catch(() => { $('vr').textContent = 'VR não disponível'; });
-  else $('vr').textContent = 'VR não disponível neste navegador';
 }
 $('joinCode').onclick = async () => { const c = $('code').value.trim().toUpperCase(); if (!c || !net.online || mapLoading) return; try { const r = await net.roomGet(c); if (r) { chooseRoom({ code: r.code, name: r.name, pub: r.is_public }); $('status').textContent = 'Sala encontrada: ' + r.name; } else $('status').textContent = 'Sala "' + c + '" não encontrada.'; } catch (e) { $('status').textContent = 'Erro ao buscar a sala.'; } };
 $('newPriv').onclick = async () => { if (!net.online || mapLoading) return; try { const r = await net.rpc('rv_room_create', { p_name: 'Sala de ' + $('name').value, p_public: false }); chooseRoom({ code: r.code, name: r.name, pub: false }); $('status').textContent = 'Sala privada criada! Código para os amigos: ' + r.code; } catch (e) { $('status').textContent = 'Não foi possível criar a sala.'; } };
@@ -260,18 +286,27 @@ async function startSelected() {
   return false;
 }
 async function enterVR() {
-  if (mapLoading || !(await gate())) return;
-  if (!navigator.xr) return;
+  if (!lobbyReady || enteringXR || mapLoading || !(await gate())) return;
+  if (!navigator.xr || enteringXR || renderer.xr.isPresenting) return;
+  enteringXR = true; drawVRStatus();
   try {
     renderer.xr.setFramebufferScaleFactor(perf.fbScale());
-    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+    let expired = false;
+    const request = navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(async (session) => {
+      if (expired) { await session.end(); return null; }
+      return session;
+    });
+    const session = await beforeDeadline(request, 15000, () => { expired = true; });
     await renderer.xr.setSession(session);
     if (!(await startSelected())) { await session.end(); return; }
     audioInit(); music.start(); perf.apply();
     if (session.frameRate) perf.target = Math.min(72, session.frameRate);
     $('hint').style.display = 'none';
-    session.addEventListener('end', () => { perf.target = 60; resize(); $('hint').style.display = 'block'; });
-  } catch (e) { $('status').textContent = 'Não foi possível iniciar o VR: ' + e.message; }
+    session.addEventListener('end', () => { perf.target = 60; resize(); $('hint').style.display = 'block'; drawVRStatus(); });
+  } catch (e) {
+    const message = 'Não foi possível iniciar o VR: ' + e.message;
+    if (started) S.toast(message, '#ff9a8a'); else $('status').textContent = message;
+  } finally { enteringXR = false; drawVRStatus(); }
 }
 $('play').onclick = async () => { if (!mapLoading && await gate()) await startSelected(); }; $('vr').onclick = enterVR; $('vr2').onclick = enterVR;
 // ---------- VR Box / Cardboard: tela dividida + giroscópio do celular (sem WebXR) ----------
@@ -340,4 +375,4 @@ import('./maker.js').then(({ maker }) => { self.RV.maker = maker; const f = $('f
 rec.isVR = () => renderer.xr.isPresenting; renderer.xr.addEventListener('sessionend', () => { if (!cardboard && touch.el) touch.show(true); }); on('openChat', () => { const t = prompt('Mensagem para a sala'); if (t && t.trim()) G.say(t.trim().slice(0, 60)); }); renderer.xr.addEventListener('sessionstart', () => { touch.show(false); if (rec.on) { rec.stop(); S.toast('⏹ Gravação parada: o gravador do jogo não funciona dentro do VR', '#ffd76a'); } });
 $('studioBtn').onclick = async () => { if (mapLoading || !(await gate())) return; start(); setTimeout(() => studio.enter(G), 400); };
 self.RV = { host, studio, marker, touch, G, S, net, perf, player, ui, rec, music, hands, admin, home, voice, infect, weather, mounts, jobs, gp, CatAvatar, PRESETS }; // para depuração no console
-boot();
+boot().catch((e) => { console.error(e); $('status').textContent = 'Não foi possível carregar o jogo: ' + e.message; });

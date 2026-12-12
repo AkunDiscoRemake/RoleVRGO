@@ -15,12 +15,14 @@ export const net = {
 
   now() { return Date.now() + this.timeOffset; },
 
-  async init(name, look) {
+  async init(name, look, signal) {
     let ident = store.get('ident', null);
     if (!ident || !ident.id || !ident.secret) { ident = { id: uuid(), secret: randHex(24) }; store.set('ident', ident); }
     this.id = ident.id; this.secret = ident.secret;
     this.client = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 20 } } });
-    const { data, error } = await this.client.rpc('rv_login', { p_id: this.id, p_secret: this.secret, p_name: name, p_look: look });
+    const login = this.client.rpc('rv_login', { p_id: this.id, p_secret: this.secret, p_name: name, p_look: look });
+    const { data, error } = await (signal ? login.abortSignal(signal) : login);
+    if (signal && signal.aborted) return null;
     if (error) throw error;
     if (data && data.banned) { const err = new Error('rv_banned'); err.ban = data; throw err; } // banido: o servidor recusa
     this.online = true; this.isAdmin = !!data.admin; this.friendCode = data.friend_code; this.timeOffset = (data.now || Date.now()) - Date.now();

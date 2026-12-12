@@ -4,9 +4,14 @@ import * as THREE from 'three';
 let bin = null, index = null;
 const geoCache = {};
 export async function loadModels(onProgress) {
+  const get = async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(url + ' (HTTP ' + response.status + ')');
+    return response;
+  };
   const [j, b] = await Promise.all([
-    fetch('assets/models.json').then((r) => r.json()),
-    fetch('assets/models.bin').then((r) => r.arrayBuffer())
+    get('assets/models.json').then((r) => r.json()),
+    get('assets/models.bin').then((r) => r.arrayBuffer())
   ]);
   index = j; bin = b; if (onProgress) onProgress();
 }
