@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>RoleVRGO — Mundo VR de Gatos</title>
+<link rel="icon" type="image/jpeg" href="assets/rolevrgo-logo.jpg">
 <meta name="description" content="RoleVRGO: mundo multiplayer VR de gatos com Gorilla Locomotion, luta, mineração e roleplay. Feito para Oculus Go (WebXR).">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1830; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #lobby { position: fixed; inset: 0; overflow-y: auto; display: flex; align-items: flex-start; justify-content: flex-start; padding: 16px; box-sizing: border-box; }
   .card { background: rgba(24, 22, 44, 0.9); border: 2px solid #6a7cff; border-radius: 18px; padding: 18px 20px; width: 100%; max-width: 520px; box-sizing: border-box; }
-  h1 { margin: 0 0 2px; font-size: 30px; } h1 span { color: #ffd76a; }
+  .lobby-logo { margin: 0 0 12px; }
+  .lobby-logo img { display: block; width: clamp(104px, 16vw, 144px); height: auto; border-radius: 14px; }
   .sub { color: #bfe6ff; font-size: 14px; margin-bottom: 12px; }
   label { display: block; font-size: 13px; color: #aab; margin: 10px 0 4px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
   select { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 2px solid #44466a; background: #0e0d1c; color: #fff; font-size: 16px; }
@@ -30,8 +32,6 @@
   small { color: #99a; }
   #lobby { padding: clamp(16px, 4vw, 56px); background: radial-gradient(ellipse at 74% 38%, transparent 8%, #070b1a6b 75%); }
   .card { padding: clamp(18px, 3vw, 34px); border: 1px solid #55657b; border-radius: 26px; background: #0e1528fa; box-shadow: 0 24px 70px #070b1ca8; }
-  h1 { font-size: clamp(38px, 5vw, 60px); letter-spacing: -.065em; line-height: 1; margin-bottom: 12px; }
-  h1 span { color: #93f4d2; }
   .sub { color: #cbdcec; line-height: 1.55; }
   .lobby-feature { color: #ffe5a5; font-size: 14px; padding: 11px 13px; background: #242b43; border-left: 3px solid #ffd785; border-radius: 0 9px 9px 0; }
   .card label { color: #bac9dd; }
@@ -51,7 +51,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="lobby"><div class="card">
-  <h1>Role<span>VR</span>GO</h1>
+  <h1 class="lobby-logo"><img src="assets/rolevrgo-logo.jpg" alt="RoleVRGO" width="1280" height="1278"></h1>
   <div class="sub">Mundo multiplayer VR de gatos — Gorilla Locomotion, luta, mineração e roleplay. Feito para Oculus Go e Meta Quest.</div>
   <p class="lobby-feature">🌌 Na Vila, entre no portal do Cânion da Aurora.</p>
   <label for="name">Nome do seu gato</label>
