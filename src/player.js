@@ -53,7 +53,7 @@ export class Player {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       if (this.typing && this.typing()) { this.keys = {}; return; } // digitando no teclado virtual
       this.keys[e.code] = true;
-      if (e.code === 'Tab' || e.code === 'KeyM') { e.preventDefault(); if (this.onMenu) this.onMenu(); }
+      if (e.code === 'Tab' || e.code === 'KeyM' || (this.card && (e.code === 'ContextMenu' || e.key === 'Menu'))) { e.preventDefault(); if (!e.repeat && this.onMenu) this.onMenu(); }
       if (e.code === 'KeyB' || e.key === 'BrowserBack' || e.key === 'GoBack') { e.preventDefault(); if (this.onBack) this.onBack(); }
       if (e.code === 'KeyV') this.cycleView();
       if (e.code === 'KeyH') { this.pawMode = !this.pawMode; emit('toast', this.pawMode ? '🐾 Patas no mouse: LIGADO (H desliga) · rodinha = alcance' : '🐾 Patas no mouse: desligado (mouse volta a olhar)', '#9cf09c'); }
@@ -114,14 +114,16 @@ export class Player {
       if (gp.axes.length >= 4) { mx += gp.axes[0]; my += gp.axes[1]; ax += gp.axes[2]; ay += gp.axes[3]; } else if (gp.axes.length >= 2) lone.push(gp); }
     if (lone.length) { lone.sort((a, b) => (/\(R\)|right/i.test(a.id) ? 1 : 0) - (/\(R\)|right/i.test(b.id) ? 1 : 0)); mx += lone[0].axes[0]; my += lone[0].axes[1]; if (lone[1]) { ax += lone[1].axes[0]; ay += lone[1].axes[1]; } }
     const dz = (v) => (Math.abs(v) < 0.18 ? 0 : clamp(v, -1, 1));
-    this.gpMove.x = clamp(dz(mx) + this.touchMove.x, -1, 1); this.gpMove.y = clamp(dz(my) + this.touchMove.y, -1, 1); this.gpAim.x += (dz(ax) - this.gpAim.x) * 0.5; this.gpAim.y += (dz(ay) - this.gpAim.y) * 0.5; this.gpFound = found; if (!found) return;
+    this.gpMove.x = clamp(dz(mx) + this.touchMove.x, -1, 1); this.gpMove.y = clamp(dz(my) + this.touchMove.y, -1, 1); this.gpAim.x += (dz(ax) - this.gpAim.x) * 0.5; this.gpAim.y += (dz(ay) - this.gpAim.y) * 0.5; this.gpFound = found;
     const down = (i) => B[i] && !prev[i];
     const trig = !!(B[7] || B[0]); if (trig !== this.gpTrig) { this.gpTrig = trig; if (trig) this._press(); else this._release(); }
     this.gpBlock = !!B[6];
-    if (down(1) && this.grounded && !this.frozen && !this.swimming) { this.vel.y = 4.6 * this.jumpMul; this.grounded = false; emit('jump'); }
+    if (down(this.card ? 3 : 1) && this.grounded && !this.frozen && !this.swimming) this.jumpPress();
     if (down(2)) this.cycleView();
     if (down(4)) { if (this.fightZone) this.dodge(-1); else this.yaw += this.snapA; } if (down(5)) { if (this.fightZone) this.dodge(1); else this.yaw -= this.snapA; }
-    if (down(9) && this.onMenu) this.onMenu(); if (down(8) && this.onBack) this.onBack();
+    // No VR Box, B também abre o menu para controles sem Start acessível.
+    if (down(9) || (this.card && down(1))) { if (this.onMenu) this.onMenu(); }
+    else if (down(8) && this.onBack) this.onBack();
   }
   cycleView() { this.viewMode = this.viewMode % 3 + 1; emit('view', this.viewMode); }
   forward(out) { return out.set(-Math.sin(this.headYaw), 0, -Math.cos(this.headYaw)); }

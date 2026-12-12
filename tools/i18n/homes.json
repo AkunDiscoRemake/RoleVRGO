@@ -1,4 +1,8 @@
 {
+  "VR Box: B ou Start abre o menu · A ou toque confirma · olhe para mirar": ["VR Box: B or Start opens the menu · A or tap confirms · look to aim", "VR Box: B o Start abre el menú · A o un toque confirma · mira para apuntar", "VR Box: B или Start открывает меню · A или касание подтверждает · наведи взгляд"],
+  "B ou Start: abrir e fechar o menu · Select: menu rápido.": ["B or Start: open and close the menu · Select: quick menu.", "B o Start: abrir y cerrar el menú · Select: menú rápido.", "B или Start: открыть и закрыть меню · Select: быстрое меню."],
+  "Olhe para uma opção e aperte A ou o gatilho direito para confirmar.": ["Look at an option and press A or the right trigger to confirm.", "Mira una opción y pulsa A o el gatillo derecho para confirmar.", "Посмотри на пункт и нажми A или правый курок для подтверждения."],
+  "Analógico esquerdo: andar · Y: pular · X: trocar a câmera.": ["Left stick: move · Y: jump · X: change camera.", "Palanca izquierda: moverse · Y: saltar · X: cambiar de cámara.", "Левый стик: ходьба · Y: прыжок · X: смена камеры."],
   "Cânion da Aurora": ["Aurora Canyon", "Cañón de la Aurora", "Каньон Авроры"],
   "Circuito dos Faróis": ["Beacon Circuit", "Circuito de los Faros", "Трасса маяков"],
   "Siga o farol dourado": ["Follow the golden beacon", "Sigue el faro dorado", "Следуй за золотым маяком"],

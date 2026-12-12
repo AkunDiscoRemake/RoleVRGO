@@ -30,6 +30,7 @@ import { marker } from './marker.js';
 const W = 768, H = 512, PW = 1.5, PH = 1.0;
 const TABS = [['map', '🗺 Mapa'], ['bag', '🎒 Bolsa'], ['quests', '📜 Missões'], ['profile', '🐱 Perfil'], ['social', '👥 Social'], ['emotes', '😺 Emotes'], ['maker', '🛠 Criar'], ['config', '⚙ Config']];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _c = new THREE.Vector3(), _hit = new THREE.Vector3();
+const cardPanelOffset = new THREE.Vector3();
 
 export const ui = {
   open: false, page: 'map', sub: 'room', scroll: 0, widgets: [], hover: null, npc: null, line: 0, kb: null, rooms: null, msg: '', shopSell: false,
@@ -262,7 +263,14 @@ export const ui = {
     this.page = page; this.scroll = 0; this.msg = '';
     if (!this.open) {
       const P = this.player, yaw = P.viewYaw; P.headPos(_c);
-      this.panel.position.set(_c.x - Math.sin(yaw) * 1.25, _c.y - 0.08, _c.z - Math.cos(yaw) * 1.25); this.panel.rotation.set(0, yaw, 0);
+      if (P.card) {
+        P.camera.getWorldQuaternion(this.panel.quaternion);
+        cardPanelOffset.set(0, 0, -1.5).applyQuaternion(this.panel.quaternion);
+        this.panel.position.copy(_c).add(cardPanelOffset);
+      } else {
+        this.panel.position.set(_c.x - Math.sin(yaw) * 1.25, _c.y - 0.08, _c.z - Math.cos(yaw) * 1.25);
+        this.panel.rotation.set(0, yaw, 0);
+      }
       this.panel.visible = true; this.open = true; G.uiOpen = true; play('open', 0.5);
     }
     if (page === 'social') this._loadRooms();
@@ -273,7 +281,14 @@ export const ui = {
   // ---------- ponteiro ----------
   pointer() {
     const P = this.player;
-    _o.copy(P.aimPos); _d.copy(P.aimDir);
+    if (P.card) {
+      // Acompanha a posição da cabeça, mantendo a orientação inicial para mirar com o olhar.
+      P.headPos(_o);
+      P.camera.getWorldDirection(_d);
+      this.panel.position.copy(_o).add(cardPanelOffset);
+    } else {
+      _o.copy(P.aimPos); _d.copy(P.aimDir);
+    }
     this.panel.getWorldDirection(_n); const den = _d.dot(_n); if (den > -0.01) return null;
     const t = _c.copy(this.panel.position).sub(_o).dot(_n) / den; if (t < 0 || t > 6) return null;
     _hit.copy(_o).addScaledVector(_d, t).sub(this.panel.position);
@@ -437,9 +452,14 @@ export const ui = {
     this.text(20, 34, '❓ Como jogar', { fs: 24, c: '#ffd76a' }); let y = 74;
     const L = this.player.sixAny ? ['META QUEST: cada pata segue o seu controle (ou a sua mão, sem controles). Encoste no chão e empurre para trás para se impulsionar.', 'ESCALAR: encoste as patas na parede e puxe para baixo, uma mão de cada vez. Soltar no ar lança você.', 'ANALÓGICO ESQUERDO: andar · DIREITO: girar 30° (empurrar para frente = mira de teleporte, solte para ir).', 'GATILHO: falar com NPCs, abrir baús, pescar, clicar no menu (aponte com o controle). Mãos: junte polegar e indicador.', 'A: pular · B: menu · X: menu rápido · Y: câmera · os dois grips: bloquear.', 'SOCOS / MINERAR / CORTAR: bata com as mãos de verdade. Mais velocidade = mais dano.'] : this.player.desktop ? ['Mouse: olhar e apontar as patas · WASD: andar · Espaço: pular · Shift: correr', 'Clique: gatilho (agarrar superfícies, falar com NPC, abrir baú, pescar)', 'Olhe para o chão e mova o mouse para empurrar com as patas (impulso).', 'M/Tab: menu · B: menu rápido · V: câmera · R: gravar · T (segurar): teleporte · Enter: chat · Q/E: esquiva · F: bloquear', 'Socos: mova as patas rápido contra o alvo (bonecos, Mestre, jogadores na zona de luta).']
       : ['IMPULSO: aponte o controle para o chão até as patas encostarem e varra para trás.', 'ESCALAR: encoste as patas numa parede, SEGURE o gatilho, puxe para baixo e solte.', 'ANDAR: segure o gatilho com as patas no ar — você anda na direção apontada.', 'TOUCHPAD: toque no centro = menu · SEGURAR o centro = mira de teleporte (solte para ir) · cima = menu rápido · lados = girar · baixo = bloquear.', 'APONTAR + GATILHO: falar com NPCs, abrir baús, lançar a linha de pesca na água.', 'SOCAR / MINERAR / CAVAR: bata com as patas rápido no alvo. Mais velocidade = mais dano.'];
-    for (const l of L) { y = this.wrap(24, y, '• ' + l, W - 50, 24, { fs: 17, b: false }) + 8; }
-    if (this.player.desktop && !this.player.sixAny) y = this.wrap(24, y, '• PC: H liga "patas no mouse" (ou segure o botão do meio): o mouse move as patas e a câmera fica parada. Encoste no chão, segure o clique e arraste o mouse para trás para se impulsionar, como no Gorilla Tag. Rodinha = alcance.', W - 50, 24, { fs: 17, b: false, c: '#9cf09c' }) + 8;
-    if (!this.player.sixAny) this.wrap(24, y + 6, 'As duas patas são bolinhas flutuantes: uma segue o controle e a outra espelha o movimento. O Oculus Go só rastreia a rotação do controle (3DoF), então tudo foi pensado para girar o pulso.', W - 50, 22, { fs: 15, b: false, c: '#bfe6ff' });
+    const controls = this.player.card ? [
+      'B ou Start: abrir e fechar o menu · Select: menu rápido.',
+      'Olhe para uma opção e aperte A ou o gatilho direito para confirmar.',
+      'Analógico esquerdo: andar · Y: pular · X: trocar a câmera.'
+    ] : L;
+    for (const l of controls) { y = this.wrap(24, y, '• ' + l, W - 50, 24, { fs: 17, b: false }) + 8; }
+    if (this.player.desktop && !this.player.card && !this.player.sixAny) y = this.wrap(24, y, '• PC: H liga "patas no mouse" (ou segure o botão do meio): o mouse move as patas e a câmera fica parada. Encoste no chão, segure o clique e arraste o mouse para trás para se impulsionar, como no Gorilla Tag. Rodinha = alcance.', W - 50, 24, { fs: 17, b: false, c: '#9cf09c' }) + 8;
+    if (!this.player.sixAny && !this.player.card) this.wrap(24, y + 6, 'As duas patas são bolinhas flutuantes: uma segue o controle e a outra espelha o movimento. O Oculus Go só rastreia a rotação do controle (3DoF), então tudo foi pensado para girar o pulso.', W - 50, 22, { fs: 15, b: false, c: '#bfe6ff' });
   },
   // ---------- social ----------
   _loadRooms() { if (!net.online) return; net.rooms().then((r) => { this.rooms = r; this.dirty = true; }).catch(() => {}); G.refreshFriends(); },

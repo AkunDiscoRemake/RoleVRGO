@@ -192,7 +192,7 @@ async function enterCardboard() {
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* sem wake lock */ }
   cardboard = true; touch.show(false); player.enableCardboard(); if (!store.get('profile', null)) store.set('profile', 'performance');
   start(); $('hint').style.display = 'none'; $('vr2').style.display = 'none'; if ($('ht').checked) hands.start();
-  setTimeout(() => S.toast('VR Box: toque na tela = gatilho · segure para andar · olhe para mirar', '#bfe6ff'), 2500);
+  setTimeout(() => { if (cardboard) S.toast('VR Box: B ou Start abre o menu · A ou toque confirma · olhe para mirar', '#bfe6ff'); }, 2500);
   setTimeout(() => { if (noGyro || !player.devOK) S.toast('Sem sensor de movimento: arraste o dedo na tela para olhar', '#ff9a8a'); }, 6000);
 }
 $('card').onclick = enterCardboard;
