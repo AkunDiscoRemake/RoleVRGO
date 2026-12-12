@@ -4,7 +4,7 @@ import { S } from './state.js';
 import { net } from './net.js';
 import { perf } from './perf.js';
 import { MAPS, MAP_ORDER, MAP_ICONS } from './maps.js';
-import { ITEMS, RARITY, QUESTS, ACHIEVEMENTS, PROFS, SHOPS, PICKS, GLOVES, RODS, QUICK_CHAT, currentEvent, HELD, PROPS, RECIPES, ACCS, PERKS, ALBUM } from './data.js';
+import { ITEMS, RARITY, QUESTS, ACHIEVEMENTS, PROFS, SHOPS, PICKS, GLOVES, RODS, QUICK_CHAT, EVENTS, currentEvent, eventInBlock, HELD, PROPS, RECIPES, ACCS, PERKS, ALBUM } from './data.js';
 import { music } from './music.js';
 import { hands } from './hands.js';
 import { LANG, LANGS, setLang, langName } from './i18n.js';
@@ -28,7 +28,7 @@ import { marker } from './marker.js';
 // Menu e HUD desenhados em canvas e exibidos como painéis 3D. O "laser" do controle
 // (ou o centro da tela no desktop) aponta; o gatilho clica. Todos os botões fazem algo real.
 const W = 768, H = 512, PW = 1.5, PH = 1.0;
-const TABS = [['map', '🗺 Mapa'], ['bag', '🎒 Bolsa'], ['quests', '📜 Missões'], ['profile', '🐱 Perfil'], ['social', '👥 Social'], ['emotes', '😺 Emotes'], ['maker', '🛠 Criar'], ['config', '⚙ Config']];
+const TABS = [['map', '🗺 Mapa'], ['events', '🌟 Eventos'], ['voice', '🎙 Voz'], ['bag', '🎒 Bolsa'], ['quests', '📜 Missões'], ['profile', '🐱 Perfil'], ['social', '👥 Social'], ['emotes', '😺 Emotes'], ['maker', '🛠 Criar'], ['config', '⚙ Config']];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _c = new THREE.Vector3(), _hit = new THREE.Vector3();
 const cardPanelOffset = new THREE.Vector3();
 
@@ -67,7 +67,7 @@ export const ui = {
     on('toast', (t, c) => { this.toasts.push({ t, c: c || '#fff', life: 4.5 }); if (this.toasts.length > 3) this.toasts.shift(); this.hudDirty = true; });
     for (const ev of ['hp', 'xp', 'coins', 'net', 'combo', 'map', 'event', 'rec']) on(ev, () => { this.hudDirty = true; });
     on('view', (m) => { S.toast('📷 Câmera: ' + ['1ª pessoa', '2ª pessoa', '3ª pessoa'][m - 1], '#bfe6ff'); this.dirty = true; });
-    for (const ev of ['inv', 'coins', 'players', 'friends', 'party', 'chat', 'lobby', 'map', 'meta', 'hands', 'voice', 'talking', 'admin', 'bansChanged']) on(ev, () => { if (this.open) this.dirty = true; });
+    for (const ev of ['inv', 'coins', 'players', 'friends', 'party', 'chat', 'lobby', 'map', 'meta', 'hands', 'voice', 'talking', 'event', 'admin', 'bansChanged']) on(ev, () => { if (this.open) this.dirty = true; });
     on('dialog', (n) => { this.npc = n; this.line = Math.floor(Math.random() * n.lines.length); this.show('dialog'); });
     on('friendsDirty', () => G.refreshFriends()); on('partyChat', (m) => { G._log('[grupo] ' + m.n, m.x); play('msg', 0.4); });
     on('combo', (n) => { this.combo = n; });
@@ -105,14 +105,23 @@ export const ui = {
     this.qrow(2, '🐱 Editar avatar', 'Cores, chapéus e roupas do seu gato normal', () => { this.page = 'q_avatar'; }, { bg: '#33355a' });
     this.wrap(234, 330, '🎹 Em memória do Keyboard Cat: Fatso, o gato laranja de camisa azul que tocava teclado nos vídeos de Charlie Schmidt (1984). Descanse em paz, pequeno músico. 🕊️', 300, 20, { fs: 14, b: false, c: '#ffe28a' });
   },
-  p_q_voice() {
-    this.qhead('🎙 Chat de voz'); if (!voice.supported()) { this.text(384, 120, 'Este navegador não tem chat de voz.', { a: 'center', fs: 16, c: '#ff9a8a' }); return; }
-    this.qrow(0, voice.mic ? '🎙 Microfone: LIGADO' : '🎙 Microfone: desligado', voice.mic ? 'Todos perto de você ouvem · toque para desligar' : 'Toque para falar com quem está perto', () => { voice.setMic(!voice.mic).then((m) => { if (m) S.toast(m, '#ff9a8a'); }); }, { sel: voice.mic, bg: '#3a9a5a' });
+  p_q_voice() { this.qhead('🎙 Chat de voz'); this.p_voice(); },
+  p_voice() {
+    if (!voice.supported()) { this.text(384, 120, 'Este navegador não tem chat de voz.', { a: 'center', fs: 16, c: '#ff9a8a' }); return; }
+    const micLabel = voice.request ? '🎙 Aguardando permissão' : voice.mic ? '🎙 Microfone: LIGADO' : '🎙 Microfone: desligado';
+    this.qrow(0, micLabel, voice.request ? 'Toque para cancelar' : voice.mic ? 'Toque para desligar o microfone' : 'Toque para falar com quem está perto', () => { voice.setMic(!voice.mic && !voice.request).then((m) => { if (m) S.toast(m, '#ff9a8a'); }); }, { sel: voice.mic, bg: '#3a9a5a' });
     if (voice.mic) { const g = this.g, lv = Math.min(1, voice.level * 4); g.fillStyle = 'rgba(0,0,0,0.4)'; roundRect(g, 234, 121, 300, 6, 3); g.fill(); g.fillStyle = lv > 0.25 ? '#6fd26f' : '#8a88a0'; roundRect(g, 234, 121, Math.max(6, 300 * lv), 6, 3); g.fill(); this.dirty = true; }
     this.qrow(1, voice.on ? '🔊 Ouvir vozes: ligado' : '🔇 Ouvir vozes: desligado', 'Desligar também fecha o seu microfone', () => voice.setOn(!voice.on), { sel: voice.on, bg: '#4a5cc8' });
     this.qrow(2, '👥 Com quem: ' + ['Todos', 'Só amigos e grupo'][voice.who], 'Toque para trocar', () => voice.setWho(voice.who ? 0 : 1), { bg: '#33355a' });
-    const list = Array.from(voice.peers.keys()).map((id) => G.remotes.get(id)).filter(Boolean); this.text(234, 260, 'Conectados por voz: ' + list.length, { fs: 15, c: '#bfe6ff' });
-    list.slice(0, 5).forEach((r, i) => this.text(244, 288 + i * 24, (r.talking ? '🔊 ' : '· ') + r.meta.name + (r.meta.mic ? '' : '  (sem microfone)'), { fs: 14, b: false, max: 290, c: r.talking ? '#9cf09c' : '#dfe6ff' }));
+    const compact = this.page === 'q_voice';
+    const inVoice = Array.from(G.remotes.values()).filter((r) => r.meta && r.meta.vc);
+    const list = compact ? inVoice.filter((r) => voice.peers.has(r.id)) : inVoice;
+    this.text(234, 260, 'Conectados por voz: ' + voice.peers.size, { fs: 15, c: '#bfe6ff' });
+    list.slice(0, compact ? 5 : 4).forEach((r, i) => {
+      const y = 287 + i * 29, muted = G.muted(r.id);
+      this.text(244, y, (r.talking ? '🔊 ' : '· ') + r.meta.name, { fs: 14, c: r.talking ? '#9cf09c' : '#fff', max: compact ? 280 : 170 });
+      if (!compact) this.btn(416, y - 12, 106, 24, muted ? '🔈 Ouvir' : '🔇 Mudo', () => G.toggleMute(r.id), { bg: muted ? '#8a4a4a' : '#33355a', fs: 13 });
+    });
     this.text(384, 420, 'Mais perto = mais alto. Silenciar: Social > Jogadores.', { a: 'center', fs: 12, c: '#99a', b: false, max: 320 });
     this.text(384, 442, 'Nunca diga seu endereço, telefone ou senhas.', { a: 'center', fs: 12, c: '#ffb0a0', b: false, max: 320 });
     if (voice.err) this.text(384, 470, voice.err, { a: 'center', fs: 12, c: '#ff9a8a', b: false, max: 320 });
@@ -306,11 +315,12 @@ export const ui = {
     for (const t of this.toasts) t.life -= dt; if (this.toasts.length && this.toasts[0].life <= 0) { this.toasts.shift(); this.hudDirty = true; }
     this.hudT -= dt; if (this.hudDirty && this.hudT <= 0) { this.hudDirty = false; this.hudT = 0.2; this.drawHud(); }
     this.cross.visible = this.player.desktop;
-    if (G.modeLabel !== this._ml) { this._ml = G.modeLabel; this.hudDirty = true; }
+    const modeLabel = G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
+    if (modeLabel !== this._ml) { this._ml = modeLabel; this.hudDirty = true; }
     if (this.chatT > 0) { this.chatT -= dt; this.chatPlane.material.opacity = Math.min(1, this.chatT); this.chatPlane.visible = this.chatT > 0 && !(this.open && this.page === 'kb'); }
     if (this.bannerT > 0) { this.bannerT -= dt; this.banner.material.opacity = Math.min(1, this.bannerT * 2); this.banner.scale.setScalar(1 + Math.max(0, this.bannerT - (this.bannerT > 0 ? 0 : 0)) * 0); if (this.bannerT <= 0) this.banner.visible = false; }
     if (!this.open) return;
-    if (this.page === 'config' || this.page === 'map') { this.cfgT = (this.cfgT || 0) - dt; if (this.cfgT <= 0) { this.cfgT = 1; this.dirty = true; } }
+    if (this.page === 'config' || this.page === 'map' || this.page === 'events') { this.cfgT = (this.cfgT || 0) - dt; if (this.cfgT <= 0) { this.cfgT = 1; this.dirty = true; } }
     if (this.dirty) { this.dirty = false; this.draw(); }
     const p = this.pointer(); let hov = null;
     if (p) { this.dot.visible = true; this.dot.position.set(p.lx, p.ly, 0.004); for (let i = this.widgets.length - 1; i >= 0; i--) { const w = this.widgets[i]; if (p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h) { hov = w; break; } } } else this.dot.visible = false;
@@ -349,17 +359,49 @@ export const ui = {
 
   // ---------- páginas ----------
   p_map() {
-    const ev = currentEvent(net.now()); this.text(20, 80, 'Viagem rápida (mapas já visitados)', { c: '#bfe6ff' });
+    const ev = currentEvent(net.now()), shown = ev.active ? ev : eventInBlock(ev.block + 1); this.text(20, 80, 'Viagem rápida (mapas já visitados)', { c: '#bfe6ff' });
     MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; this.btn(20 + (i % 9) * 81, 98 + Math.floor(i / 9) * 82, 78, 76, MAP_ICONS[id] + ' ' + MAPS[id].name, () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#4a5cc8' }); });
     this.text(20, 278, 'Mapas com 🔒 cinza: entre uma vez pelo portal na Vila para liberar.', { fs: 15, c: '#99a', b: false });
     const g = this.g; g.fillStyle = 'rgba(255,255,255,0.07)'; roundRect(g, 20, 296, W - 40, 150, 12); g.fill();
-    this.text(34, 318, '🌟 ' + (ev.active ? 'Evento ativo: ' + ev.ev.n : 'Próximo evento: ' + ev.ev.n), { c: '#ffe070' });
-    this.text(34, 344, ev.ev.d + ' ' + MAPS[ev.map].name + (ev.active ? ' — termina em ' : ' — começa em ') + Math.ceil(ev.left / 60) + ' min', { fs: 17, b: false });
+    this.text(34, 318, '🌟 ' + (ev.active ? 'Evento ativo: ' : 'Próximo evento: ') + shown.ev.n, { c: '#ffe070' });
+    this.text(34, 344, MAPS[shown.map].name + (ev.active ? ' — termina em ' : ' — começa em ') + Math.ceil(ev.left / 60) + ' min', { fs: 17, b: false });
     const h = G.sky.hour; this.text(34, 376, (h > 6 && h < 18 ? '☀ Dia' : '🌙 Noite') + ' — ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + '   |   ' + weather.info().i + ' ' + weather.info().n + (weather.season ? ' · ' + { xmas: '🎄 Natal', halloween: '🎃 Halloween', newyear: '🎆 Ano Novo' }[weather.season] : '') + '   |   Sala: ' + G.roomName + ' (' + (G.roomPublic ? 'pública' : 'privada') + ')', { fs: 17 });
     this.text(34, 404, 'Jogadores neste mapa: ' + (G.remotes.size + 1) + '   |   Online no jogo: ' + (net.online ? Math.max(1, net.onlineCount()) : 0) + '   |   Rede: ' + (net.online ? net.status : 'offline'), { fs: 17 });
     this.text(34, 430, 'Você: ' + S.name + ' — Nv ' + S.d.level + ' — ' + S.d.coins + ' moedas' + (S.d.prof ? ' — ' + PROFS[S.d.prof].n : ''), { fs: 17, c: '#9cf09c' });
     this.btn(20, 458, 160, 40, '❓ Como jogar', () => { this.page = 'help'; }, { bg: '#33355a', fs: 17 });
     this.btn(190, 458, 200, 40, '🌐 ' + langName(), () => { const i = LANGS.findIndex((l) => l[0] === LANG); setLang(LANGS[(i + 1) % LANGS.length][0]); emit('saveNow'); this.msg = '...'; setTimeout(() => location.reload(), 600); }, { bg: '#33355a', fs: 17 });
+    this.btn(400, 458, 165, 40, '🎙 Chat de voz', () => { this.page = 'voice'; }, { bg: '#33355a', fs: 17 });
+    this.btn(575, 458, 173, 40, '🌟 Eventos', () => { this.page = 'events'; }, { bg: '#33355a', fs: 17 });
+  },
+  p_events() {
+    const current = currentEvent(net.now());
+    const shown = current.active ? current : eventInBlock(current.block + 1);
+    const seconds = Math.ceil(current.left), clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    const finished = current.active && shown.ev.challenge && S.chestOpen('challenge:' + current.block);
+    const currentRun = G.eventChallenge;
+    this.text(24, 80, (current.active ? 'Evento ativo: ' : 'Próximo evento: ') + shown.ev.n, { c: '#ffe070', fs: 23, max: 540 });
+    this.text(24, 111, MAPS[shown.map].name + ' · ' + clock, { c: '#bfe6ff', fs: 18 });
+    this.text(24, 140, shown.ev.d, { fs: 16, b: false, max: 540 });
+    if (shown.ev.challenge) {
+      const r = shown.ev.challenge;
+      this.text(24, 166, finished ? '✔ Recompensa recebida' : '+' + r.xp + ' XP · +' + r.coins + ' 💰', { c: '#9cf09c', fs: 16 });
+    }
+    if (current.active) this.btn(558, 91, 185, 50, 'Ir ao evento', () => {
+      if (G.mapId === shown.map && currentRun && currentRun.practice) {
+        G.practiceRequest = null;
+        G.endEventPractice();
+      } else if (G.mapId !== shown.map) G.travel(shown.map);
+      this.hide();
+    }, { bg: '#3a8268', fs: 18 });
+    const upcoming = eventInBlock(shown.block + 1);
+    this.text(24, 195, 'Na sequência: ' + upcoming.ev.n + ' · ' + MAPS[upcoming.map].name, { c: '#bec9e1', fs: 16, max: 720 });
+    this.text(24, 231, 'Treino livre · sem recompensas', { c: '#ffe070', fs: 18 });
+    EVENTS.filter((ev) => ev.challenge).forEach((ev, i) => {
+      const y = 250 + 59 * i;
+      this.text(26, y + 13, ev.n + ' · ' + MAPS[ev.maps[0]].name, { fs: 17, max: 565 });
+      this.text(26, y + 34, ev.d, { fs: 14, b: false, c: '#bfe6ff', max: 565 });
+      this.btn(600, y, 143, 42, 'Treinar', () => { G.practiceEvent(ev); this.hide(); }, { bg: '#4a5cc8', fs: 17 });
+    });
   },
   p_bag() {
     const d = S.d; this.text(20, 78, '💰 ' + d.coins + ' moedas', { c: '#ffd76a', fs: 22 });
@@ -484,7 +526,7 @@ export const ui = {
     const list = Array.from(G.remotes.values()); this.text(20, 122, 'Jogadores reais neste mapa e sala: ' + (list.length + 1), { fs: 17, c: '#bfe6ff' }); const off = this.pager(list.length, 7, 458);
     if (!list.length) this.text(20, 170, 'Só você por aqui agora. Convide amigos com o código da sala!', { fs: 17, c: '#99a', b: false });
     list.slice(off, off + 7).forEach((r, i) => { const y = 142 + i * 44, fr = G.friends.find((f) => f.id === r.id); this.text(24, y + 19, r.meta.name + '  (Nv ' + (r.meta.level || 1) + ')', { c: r.av.tagColor, max: 226 }); this.btn(254, y, 70, 36, '🏠', () => this._visit(r.id, r.meta.name), { bg: '#3a6a8a', fs: 16 });
-      const mu = G.muted(r.id); this.btn(662, y, 86, 36, mu ? '🔈 Ouvir' : '🔇 Mudo', () => { const a = S.d.muted || (S.d.muted = []); if (mu) a.splice(a.indexOf(r.id), 1); else a.push(r.id); S.touch(); S.toast(mu ? r.meta.name + ' pode falar com você de novo' : r.meta.name + ' silenciado', '#bfe6ff'); }, { bg: mu ? '#8a4a4a' : '#2a2c4a', fs: 13 });
+      const mu = G.muted(r.id); this.btn(662, y, 86, 36, mu ? '🔈 Ouvir' : '🔇 Mudo', () => { const muted = G.toggleMute(r.id); S.toast(muted ? r.meta.name + ' silenciado' : r.meta.name + ' pode falar com você de novo', '#bfe6ff'); }, { bg: mu ? '#8a4a4a' : '#2a2c4a', fs: 13 });
       this.btn(330, y, 150, 36, fr ? (fr.status === 'accepted' ? '✔ Amigo' : fr.status === 'incoming' ? 'Aceitar amizade' : 'Pedido enviado') : '+ Amigo', () => { if (fr && fr.status === 'incoming') net.rpc('rv_friend_accept', { p_other: r.id }).then(() => { net.sendTo(r.id, { k: 'faccept' }); G.refreshFriends(); }); else if (r.meta.fc) net.rpc('rv_friend_add', { p_code: r.meta.fc }).then((x) => { if (x.ok) { net.sendTo(r.id, { k: x.status === 'accepted' ? 'faccept' : 'friend' }); S.toast(x.status === 'accepted' ? 'Agora vocês são amigos!' : 'Pedido de amizade enviado', '#9cf09c'); G.refreshFriends(); } }); }, { off: !!fr && fr.status !== 'incoming', bg: '#3a9a5a', fs: 16 });
       this.btn(620, y, 38, 36, '🚩', () => this._report(r.id, r.meta.name), { bg: '#8a3a3a', fs: 16 }); this.btn(486, y, 130, 36, '👥 Convidar', () => { if (!net.partyCode) this._newParty(); net.sendTo(r.id, { k: 'party', code: net.partyCode }); S.toast('Convite de grupo enviado', '#8fd0ff'); }, { bg: '#33355a', fs: 16 }); });
   },
@@ -705,7 +747,7 @@ export const ui = {
     g.fillStyle = !net.online ? '#e05050' : net.status === 'online' ? '#4ac86a' : '#e8a030'; g.beginPath(); g.arc(466, 134, 7, 0, 6.3); g.fill();
     if (voice.mic) { g.textAlign = 'left'; g.font = 'bold 20px sans-serif'; g.fillStyle = voice.level > 0.06 ? '#6fd26f' : '#ffffff'; g.fillText('🎙', 424, 134); this.hudDirty = true; }
     if (rec.on) { g.textAlign = 'left'; g.font = 'bold 20px sans-serif'; g.fillStyle = '#ff5050'; g.fillText('● REC ' + Math.floor(rec.seconds()) + 's', 30, 14); this.hudDirty = true; }
-    if (G.modeLabel) { g.textAlign = 'center'; g.font = 'bold 19px sans-serif'; const s3 = G.modeLabel, w3 = Math.min(500, g.measureText(s3).width + 20), y3 = G.adminLabel ? 40 : 15; g.fillStyle = infect.myInf ? 'rgba(40,90,10,0.88)' : 'rgba(20,40,20,0.8)'; roundRect(g, 256 - w3 / 2, y3 - 13, w3, 26, 8); g.fill(); g.fillStyle = infect.myInf ? '#c8ff80' : '#e8ffd8'; g.fillText(s3, 256, y3); }
+    if (this._ml) { g.textAlign = 'center'; g.font = 'bold 19px sans-serif'; const s3 = this._ml, w3 = Math.min(500, g.measureText(s3).width + 20), y3 = G.adminLabel ? 40 : 15; g.fillStyle = infect.myInf ? 'rgba(40,90,10,0.88)' : 'rgba(20,40,20,0.8)'; roundRect(g, 256 - w3 / 2, y3 - 13, w3, 26, 8); g.fill(); g.fillStyle = infect.myInf ? '#c8ff80' : '#e8ffd8'; g.fillText(s3, 256, y3); }
     if (G.adminLabel) { g.textAlign = 'center'; g.font = 'bold 18px sans-serif'; let s2 = G.adminLabel; while (s2.length > 4 && g.measureText(s2).width > 480) s2 = s2.slice(0, -2); const w2 = g.measureText(s2).width + 18; g.fillStyle = 'rgba(120,70,10,0.82)'; roundRect(g, 256 - w2 / 2, 2, w2, 24, 8); g.fill(); g.fillStyle = '#ffe9a8'; g.fillText(s2, 256, 15); }
     if (this.combo > 1) { g.textAlign = 'center'; g.font = 'bold 22px sans-serif'; g.fillStyle = '#ff9a40'; g.fillText('COMBO x' + this.combo, 256, G.adminLabel ? 40 : 14); }
     this.htex.needsUpdate = true;

@@ -131,12 +131,21 @@ export const EVENTS = [
   { id: 'crystal', n: 'Chuva de Cristais', d: 'Fragmentos Estelares caíram em', maps: ['village', 'forest', 'desert', 'snow', 'island', 'castle'] },
   { id: 'goldchest', n: 'Baú Dourado', d: 'Um baú dourado apareceu em', maps: ['village', 'forest', 'mine', 'desert', 'snow', 'castle', 'city', 'island'] },
   { id: 'doublexp', n: 'Hora do Treino', d: 'XP em dobro em', maps: ['arena', 'training'] },
-  { id: 'shoal', n: 'Cardume', d: 'Peixes raros mordendo em', maps: ['island', 'village'] }
+  { id: 'shoal', n: 'Cardume', d: 'Peixes raros mordendo em', maps: ['island', 'village'] },
+  { id: 'fireflies', n: 'Caça aos Vaga-lumes', d: 'Colete seis luzes em qualquer ordem', maps: ['forest'], challenge: { color: 0xc2ff70, xp: 45, coins: 35, points: [[0,54],[-8,51],[-12,61],[-4,68],[7,67],[12,58]] } },
+  { id: 'lanterns', n: 'Lanternas do Inverno', d: 'Fique um segundo perto de cada lanterna', maps: ['snow'], challenge: { color: 0xffa65a, xp: 55, coins: 45, hold: 1, points: [[0,72],[8,69],[16,64],[5,58],[-8,58]] } },
+  { id: 'relay', n: 'Corrida do Cometa', d: 'Passe pelos marcadores dourados em até 30 segundos', maps: ['training'], challenge: { color: 0xff79ad, xp: 70, coins: 60, ordered: true, limit: 30, points: [[0,32],[11,26],[14,11],[5,3],[-8,9],[-3,23]] } },
+  { id: 'constellation', n: 'Constelação da Aurora', d: 'Acenda as estrelas douradas na ordem', maps: ['aurora'], challenge: { color: 0x9ab8ff, xp: 65, coins: 55, ordered: true, points: [[-8,29],[-20,19],[-30,7],[-24,-15],[-9,-27],[11,-29],[24,-18]] } }
 ];
+const EVENT_BLOCK_MS = 600000, EVENT_ACTIVE_SECONDS = 240;
+export function eventInBlock(block) {
+  const ev = EVENTS[block % EVENTS.length];
+  return { ev, map: ev.maps[Math.floor(block / EVENTS.length) % ev.maps.length], block };
+}
 export function currentEvent(nowMs) {
-  const block = Math.floor(nowMs / 600000), into = (nowMs % 600000) / 1000;
-  const ev = EVENTS[block % EVENTS.length], map = ev.maps[Math.floor(block / EVENTS.length) % ev.maps.length];
-  return { ev, map, block, active: into < 240, left: into < 240 ? 240 - into : 600 - into };
+  const block = Math.floor(nowMs / EVENT_BLOCK_MS), into = (nowMs % EVENT_BLOCK_MS) / 1000;
+  const active = into < EVENT_ACTIVE_SECONDS;
+  return { ...eventInBlock(block), active, left: active ? EVENT_ACTIVE_SECONDS - into : EVENT_BLOCK_MS / 1000 - into };
 }
 export const QUICK_CHAT = ['Oi!', 'Miau!', 'Vamos lutar?', 'Me segue!', 'Boa!', 'Obrigado!', 'Onde você está?', 'Tchau!', 'Haha', 'Preciso de ajuda', 'Vamos minerar?', 'GG!'];
 

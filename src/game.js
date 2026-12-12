@@ -19,6 +19,7 @@ import { maker, KIT_SCALE } from './maker.js';
 import { host } from './studio/host.js';
 import { home } from './home.js';
 import { voice } from './voice.js';
+import { startChallenge, stopChallenge, updateChallenge } from './event-challenges.js';
 import { infect } from './infect.js';
 import { weather, decorate } from './weather.js';
 import { mounts } from './mounts.js';
@@ -88,6 +89,17 @@ export const G = {
 
   // ================= carregamento de mapa =================
   travel(id) { if (this.pending || (!MAPS[id] && id !== 'custom' && id !== 'home') || (id === this.mapId && id !== 'home')) return; this.pending = id; this.fade = 0.001; play('portal', 0.6); },
+  practiceEvent(ev) {
+    if (this.pending || !ev.challenge) return;
+    const map = ev.maps[0];
+    if (this.mapId === map) startChallenge(this, { ev }, net.now(), true);
+    else { this.practiceRequest = { ev, map }; this.travel(map); }
+  },
+  endEventPractice() {
+    if (!this.eventChallenge || !this.eventChallenge.practice) return;
+    stopChallenge(this);
+    this.evT = 0;
+  },
   loadMap(id, keep) {
     this.trackBoost = 0;
     const scene = this.scene; if (id !== 'nuke' || !keep) infect.leave(); if (id !== 'gp' || !keep) gp.leave(); this.modeLabel = ''; if (id !== 'track' && mounts.rented) { mounts.rented = null; emit('meta'); } this._disposeMap();
@@ -202,6 +214,9 @@ export const G = {
     for (let i = 0; i < 12; i++) w.update(sp[0], sp[1], perf);
     this.fishing = null; this.bobber.visible = this.line.visible = false; this.spar = null; this.evBlock = -1; this.evT = 0;
     if (def.after) def.after(this, add);
+    const practice = this.practiceRequest;
+    this.practiceRequest = null;
+    if (practice && practice.map === id) startChallenge(this, practice, net.now(), true);
     if (!def.custom) S.visit(id); S.hp = S.maxHp(); emit('hp'); emit('map', def.moodId || id);
     if (net.online && !keep) { net.join(this.room, def.netKey || id, this.roomPublic); this.pushMeta(); }
     if (def.infect) infect.enter();
@@ -211,6 +226,7 @@ export const G = {
   scriptNpc(name, x, y, z, lines) { if (!this.world || this.npcs.length > 60) return; const fy = Number.isFinite(y) ? y : this.world.heightAt(x, z); const n = { id: 'sn' + this.npcs.length, name, role: 'NPC de script', x, z, fy, y: fy, hx: x, hz: z, yaw: 0, look: { fur: '#e8c27a', fur2: '#f5f1e8', pattern: 1, eyes: '#58c26a', hat: 0 }, lines, wander: 0, t: 0, tx: x, tz: z };
     n.av = new CatAvatar(n.look, name, { npc: true, sub: n.role, tagColor: '#ffe9a8' }); n.av.root.position.set(x, fy, z); this.scene.add(n.av.root); this.npcs.push(n); },
   _disposeMap() {
+    stopChallenge(this);
     if (this.def && this.def.leave) this.def.leave(this);
     host.stop();
     for (const o of this.objs) { this.scene.remove(o); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); /* geometrias de modelo (cache) ficam */ if (o.material && o.material !== instMat && o.material !== worldMat) { if (o.material.map && o.material.map !== this.fx.tex) o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }
@@ -258,6 +274,15 @@ export const G = {
     on('angel', () => { this.setAngel(!!S.d.angel.on); emit('banner', S.d.angel.on ? '😇 NÍVEL 100! Você virou um Gato-Anjo' : '😇 NÍVEL 100! Gato-Anjo liberado no menu rápido', 6); setTimeout(() => emit('banner', '🎹 Em memória do Keyboard Cat', 6), 6500); S.toast('✨ Ganhou: Machado, Espada e Picareta Celestiais + 999 Petiscos de boa qualidade', '#ffe28a'); play('secret', 0.9); const p = this.player.pos; this.fx.burst(p.x, p.y + 1, p.z, 0xffffff, 60, 5, 3); this.fx.burst(p.x, p.y + 1.5, p.z, 0xffe28a, 50, 4, 2); }); on('levelup', () => { if (net.online) this.pushMeta(); const p = this.player.pos; this.fx.burst(p.x, p.y + 1, p.z, 0xffd76a, 40, 4, 3); });
   },
   muted(id) { return !!(S.d && S.d.muted && S.d.muted.indexOf(id) >= 0); },
+  toggleMute(id) {
+    const muted = S.d.muted || (S.d.muted = []);
+    const index = muted.indexOf(id);
+    if (index < 0) muted.push(id);
+    else muted.splice(index, 1);
+    S.touch();
+    emit('voice');
+    return index < 0;
+  },
   _tagColor(id, meta) { if (admin.ids.has(id)) return '#ffd040'; if (meta && meta.party && meta.party === net.partyCode && net.partyCode) return '#8fd0ff'; if (this.friends.some((f) => f.id === id && f.status === 'accepted')) return '#9cf09c'; return '#ffffff'; },
   _peerEvent(e) {
     const r = this.remotes.get(e.f), P = this.player;
@@ -401,7 +426,7 @@ export const G = {
     const tp = P.tp; this.tpBall.visible = this.tpArc.visible = tp.show; if (tp.show) { this.tpBall.position.set(tp.x, tp.y + 0.22 + Math.sin(this.time * 6) * 0.04, tp.z); this.tpBall.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.geometry.setDrawRange(0, tp.n); this.tpArc.geometry.attributes.position.needsUpdate = true; }
     // passos
     if (P.grounded && P.speed > 1 && !P.wasTouching) { this.stepT -= dt * P.speed; if (this.stepT <= 0) { this.stepT = 2.2; if (P.speed > 3 && !P.inWater && perf.particles >= 0.5) this.fx.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, { snow: 0xffffff, sand: 0xe8d098 }[W.surface] || 0xbcae90, 2, 0.8, 3); play(P.inWater ? 'splash' : this.E.aero && P.pos.y > 1.9 && Math.hypot(P.pos.x, P.pos.z) < 44 ? 'glass' : W.surface === 'snow' ? 'step_snow' : W.surface === 'stone' ? 'step_stone' : 'step_grass', 0.22); } }
-    this._interact(dt, now); this._npcs(dt); this._enemies(dt); this._self(dt); this._remotes(dt); mounts.update(dt); jobs.update(dt); this._fishing(dt); this._events(dt, now);
+    this._interact(dt, now); this._npcs(dt); this._enemies(dt); this._self(dt); this._remotes(dt); mounts.update(dt); jobs.update(dt); this._fishing(dt); this._events(dt, now); updateChallenge(this, dt, now);
     // mãos + sombras em lote
     const hp = this.hands; hp.begin(); const fur = this.burntT > 0 ? '#2a2420' : this.infFur || S.look.fur;
     for (let i = 0; i < 2; i++) { const h = P.hands[i]; hp.hand(h.pos.x, h.pos.y, h.pos.z, HAND_R, P.block ? '#ffd0a0' : this.pawColor || fur); }
@@ -773,6 +798,7 @@ export const G = {
   _events(dt, now) {
     this.evT -= dt; if (this.evT > 0) return; this.evT = 2; S.rollDaily();
     const ev = currentEvent(now), E = this.E, here = ev.active && ev.map === this.mapId;
+    if (here && ev.ev.challenge && !this.eventChallenge) startChallenge(this, ev, now);
     if (ev.active && this.annBlock !== ev.block) { this.annBlock = ev.block; S.toast('🌟 Evento: ' + ev.ev.n + ' — ' + ev.ev.d + ' ' + MAPS[ev.map].name + '!', '#ffe070'); play('event', 0.6); emit('event'); }
     if (here && this.evBlock !== ev.block) {
       this.evBlock = ev.block; const r = rng(ev.block * 7919 + hashStr(this.mapId)), sp = this.def.spawn;

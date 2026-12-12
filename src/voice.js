@@ -12,7 +12,7 @@ const MAX_PEERS = 8, NEAR = 2.5, FAR = 28;
 export const voice = {
   on: store.get('voiceOn', true), // ouvir/participar
   who: store.get('voiceWho', 0), // 0 todos, 1 só amigos e grupo
-  mic: false, stream: null, track: null, peers: new Map(), level: 0, err: '', G: null,
+  mic: false, request: null, stream: null, track: null, peers: new Map(), level: 0, err: '', G: null,
   supported() { return !!(self.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
   init(G) { this.G = G; },
   // jogadores com quem pode haver voz
@@ -24,15 +24,28 @@ export const voice = {
   setOn(v) { this.on = !!v; store.set('voiceOn', this.on); if (!this.on) { this.setMic(false); this.closeAll(); } emit('meta'); this.sync(); emit('voice'); },
   setWho(v) { this.who = clamp(v | 0, 0, 1); store.set('voiceWho', this.who); this.sync(); emit('voice'); },
   async setMic(v) {
-    if (!v) { this.mic = false; if (this.stream) { for (const t of this.stream.getTracks()) t.stop(); } this.stream = null; this.track = null; this.peers.forEach((p) => { if (p.sender) p.sender.replaceTrack(null).catch(() => {}); }); emit('voice'); emit('meta'); return ''; }
+    if (!v) { this.request = null; this.mic = false; if (this.stream) { for (const t of this.stream.getTracks()) t.stop(); } if (this.mySrc) this.mySrc.disconnect(); this.mySrc = this.myAn = null; this.level = 0; this.stream = null; this.track = null; this.peers.forEach((p) => { if (p.sender) p.sender.replaceTrack(null).catch(() => {}); }); emit('voice'); emit('meta'); return ''; }
     if (!this.supported()) return 'Este navegador não tem chat de voz';
+    if (this.mic || this.request) return '';
     if (!this.on) this.setOn(true);
-    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
-    catch (e) { this.err = 'Microfone bloqueado: permita o acesso ao microfone no navegador'; emit('voice'); return this.err; }
-    this.track = this.stream.getAudioTracks()[0]; this.mic = true; this.err = '';
+    const request = this.request = {};
+    this.err = ''; emit('voice');
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      if (this.request !== request) { stream.getTracks().forEach((t) => t.stop()); return ''; }
+      this.track = stream.getAudioTracks()[0];
+      if (!this.track) throw Error('Sem faixa de áudio');
+    } catch (e) {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      if (this.request !== request) return '';
+      this.request = null; this.err = 'Microfone bloqueado: permita o acesso ao microfone no navegador'; emit('voice'); return this.err;
+    }
+    this.request = null; this.stream = stream; this.mic = true;
+    this.track.addEventListener('ended', () => { if (this.stream === stream) this.setMic(false); });
     this.peers.forEach((p) => { if (p.sender) p.sender.replaceTrack(this.track).catch(() => {}); });
     // medidor do próprio microfone (para mostrar que está captando)
-    const n = audioNodes(); if (n) { try { const src = n.ctx.createMediaStreamSource(this.stream), an = n.ctx.createAnalyser(); an.fftSize = 256; src.connect(an); this.myAn = an; } catch (e) { this.myAn = null; } }
+    const n = audioNodes(); if (n) { try { const src = n.ctx.createMediaStreamSource(this.stream), an = n.ctx.createAnalyser(); an.fftSize = 256; src.connect(an); this.mySrc = src; this.myAn = an; } catch (e) { this.myAn = null; } }
     emit('voice'); emit('meta'); return '';
   },
   // ---------- conexões ----------
