@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './util.js';
 import sculpt from './cat-sculpt.json';
+import v3Pieces from './cat-v3.json';
 import { buildSpecialCostume } from './cat-costumes.js';
 
 // Gato low-poly procedural: UMA malha por gato; pernas, cabeça e cauda são
@@ -13,7 +14,8 @@ export const EYE_COLORS = ['#58c26a', '#4aa3e0', '#e0b030', '#c86a2a', '#9b6ad6'
 export const AGES = ['Adulto', 'Adolescente', 'Filhote'];
 export const CAT_MODEL_STYLES = [
   { id: 'classic', name: 'Clássico' },
-  { id: 'sculpt', name: 'Esculpido 3D' }
+  { id: 'sculpt', name: 'Esculpido 3D' },
+  { id: 'v3', name: 'Modelo V3' }
 ];
 export const AGE_SCALE = [1, 0.8, 0.6], AGE_HEAD = [1, 1.12, 1.32], AGE_EYE = [1, 0.86, 0.68];
 export const OUTFITS = ['Nenhuma', 'Suéter de flocos', 'Suéter listrado', 'Suéter natalino', 'Moletom', 'Camiseta', 'Vestido', 'Macacão', 'Jaleco', 'Uniforme escolar', 'Pijama', 'Avental de chef', 'Uniforme policial', 'Uniforme de bombeiro', 'Avental de vendedor'];
@@ -54,7 +56,7 @@ export function defaultLook(seed) {
 export function cleanLook(l) {
   const d = defaultLook(0.3); l = l || {};
   const hex = (v, f) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : f);
-  return { fur: hex(l.fur, d.fur), fur2: hex(l.fur2, d.fur2), pattern: clamp(l.pattern | 0, 0, PATTERNS.length - 1), eyes: hex(l.eyes, d.eyes), hat: clamp(l.hat | 0, 0, HATS.length - 1), acc: clamp(l.acc | 0, 0, 11), age: clamp(l.age | 0, 0, 2), outfit: clamp(l.outfit | 0, 0, OUTFITS.length - 1), laser: clamp(l.laser | 0, 0, LASERS.length - 1), inf: l.inf ? 1 : 0, angel: l.angel ? 1 : 0, skin: SPECIAL_SKINS.some((s) => s.id === l.skin) ? l.skin : '', modelStyle: l.modelStyle === 'classic' ? 'classic' : 'sculpt' };
+  return { fur: hex(l.fur, d.fur), fur2: hex(l.fur2, d.fur2), pattern: clamp(l.pattern | 0, 0, PATTERNS.length - 1), eyes: hex(l.eyes, d.eyes), hat: clamp(l.hat | 0, 0, HATS.length - 1), acc: clamp(l.acc | 0, 0, 11), age: clamp(l.age | 0, 0, 2), outfit: clamp(l.outfit | 0, 0, OUTFITS.length - 1), laser: clamp(l.laser | 0, 0, LASERS.length - 1), inf: l.inf ? 1 : 0, angel: l.angel ? 1 : 0, skin: SPECIAL_SKINS.some((s) => s.id === l.skin) ? l.skin : '', modelStyle: CAT_MODEL_STYLES.some((style) => style.id === l.modelStyle) ? l.modelStyle : 'sculpt' };
 }
 
 const _c = new THREE.Color();
@@ -215,6 +217,18 @@ export function buildCatGeometry(look, extra) {
   const NECK = [0, 0.74, 0];
   if (b.classic) {
     buildClassicBody(b, look, angel, NECK, { pt, LZ, fur, dark, f2, pink, eye, black, legC, pawC });
+  } else if (look.modelStyle === 'v3') {
+    buildV3Body(b, pt, fur, f2, pawC, NECK);
+    b.accW = 2; outfit(b, angel ? 15 : look.outfit); b.accW = 0;
+    if (LZ) {
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Vector3(side * 0.077, 0.92, -0.149);
+        b.oval(.025, .028, .01, eye.x, eye.y, eye.z, LZ, 5, NECK);
+        const beam = new THREE.BoxGeometry(.027, .027, 5);
+        beam.translate(0, 0, -2.5); beam.rotateX(.42); beam.rotateY(-side * .32);
+        beam.translate(eye.x, eye.y, eye.z); b.add(beam, LZ, 5, NECK);
+      }
+    }
   } else {
     const muzzle = pt === 6 ? [118, 91, 91] : pt === 7 ? [237, 228, 211]
       : pt === 1 || pt === 2 || pt === 4 ? f2 : fur.map((v) => Math.min(255, v + 27));
@@ -329,6 +343,21 @@ function buildClassicBody(b, look, angel, NECK, { pt, LZ, fur, dark, f2, pink, e
   const TB = [0, 0.4, 0.13];
   b.box(0.07, 0.07, 0.2, 0, 0.42, 0.22, tailC, 4, TB, 'tail'); b.box(0.07, 0.2, 0.07, 0, 0.52, 0.34, tailC, 4, TB, 'tail');
   b.box(0.075, 0.14, 0.075, 0, 0.68, 0.36, pt === 3 || pt === 2 ? dark : pt === 1 || pt === 5 ? f2 : tailC, 4, TB, 'tail');
+}
+
+function buildV3Body(b, pattern, fur, detail, paw, neck) {
+  const pivots = [[0, 0, 0], neck, [-0.087, 0.39, 0], [0.093, 0.39, 0], [0, 0.413, 0.122]];
+  const colors = [coatColor(pattern, fur, detail, false), coatColor(pattern, fur, detail, true),
+    (_, y) => y < 0.12 && pattern === 5 ? paw : fur,
+    (_, y) => y < 0.12 && pattern === 5 ? paw : fur, fur];
+  for (const piece of v3Pieces) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(piece.position, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(piece.normal, 3));
+    geo.setIndex(piece.index);
+    const color = piece.accent ? detail : colors[piece.part];
+    b.add(geo, color, piece.part, pivots[piece.part], piece.part === 4 ? 'tail' : undefined);
+  }
 }
 
 function coatColor(pattern, fur, detail, head) {
