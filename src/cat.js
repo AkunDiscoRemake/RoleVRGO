@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './util.js';
 import sculpt from './cat-sculpt.json';
+import { buildSpecialCostume } from './cat-costumes.js';
 
 // Gato low-poly procedural: UMA malha por gato; pernas, cabeça e cauda são
 // animadas no vertex shader (atributos aPart/aPivot), então cada gato custa 1 draw call.
@@ -269,7 +270,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 10) { for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; b.box(0.045, 0.045, 0.045, Math.sin(a) * 0.19, 0.71 - Math.cos(a) * 0.03, -Math.cos(a) * 0.16, white, 0); } }
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
-  if (special) specialOutfit(b, special, NECK);
+  if (special) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca
     const SOOT = [40, 34, 30], W = [255, 255, 250];
@@ -378,62 +379,6 @@ function faceDetails(b, pattern, c, neck, normalEyes, friendly) {
   b.oval(dog ? 0.037 : 0.028, 0.014, 0.011, 0, 0.892, noseZ, dog ? c.black : c.pink, 1, neck, 0, 12);
   b.oval(0.014, 0.003, 0.0025, -0.006, 0.898, noseZ - 0.01, dog ? [104, 94, 101] : [255, 197, 198], 1, neck, 0, 7);
   b.oval(0.0036, 0.021, 0.003, 0, 0.868, noseZ + 0.004, c.dark, 1, neck, 0, 7);
-}
-
-function specialOutfit(b, skin, neck) {
-  const cloth = rgb(skin.cloth), trim = rgb(skin.trim), glow = rgb(skin.glow);
-  const lunar = skin.id === 'lua-vip', eclipse = skin.id === 'eclipse-vip';
-  b.accW = 2;
-  b.rounded(0.411, 0.41, 0.315, 0.038, 0, 0.529, 0.005, cloth);
-  b.box(0.43, 0.09, 0.35, 0, 0.68, 0.015, trim, 0);
-  b.box(0.39, 0.04, 0.33, 0, 0.37, 0.01, trim, 0);
-  b.box(0.085, 0.085, 0.027, 0, 0.58, -0.165, glow, 0, null, null, 0, Math.PI / 4);
-  for (const side of [-1, 1]) {
-    b.box(0.075, 0.25, 0.028, side * 0.15, 0.51, -0.16, trim, 0);
-    b.box(0.09, 0.29, 0.13, side * 0.16, 0.26, 0.12, cloth, 0, null, null, -0.2, side * 0.17);
-    b.box(0.08, 0.035, 0.13, side * 0.18, 0.13, 0.14, trim, 0);
-    for (let i = 0; i < 4; i++) {
-      const feather = new THREE.ConeGeometry(0.069 - i * 0.008, 0.33 - i * 0.05, 4);
-      feather.rotateZ(side * (1.0 + i * 0.22));
-      feather.translate(side * (0.25 + i * 0.018), 0.61 - i * 0.074, 0.19);
-      b.add(feather, i % 2 ? trim : cloth, 0, [0, 0, 0]);
-    }
-    const horn = new THREE.ConeGeometry(lunar ? 0.066 : 0.082, lunar ? 0.25 : 0.32, 5);
-    horn.rotateZ(-side * (eclipse ? 0.64 : 0.39)); horn.translate(side * 0.19, 1.29, -0.01);
-    b.add(horn, trim, 1, neck);
-    const orb = new THREE.OctahedronGeometry(0.061);
-    orb.translate(side * 0.43, side > 0 ? 1.13 : 1.04, 0.01);
-    b.add(orb, glow, 5, neck);
-    if (eclipse) b.cone(0.025, 0.1, 4, side * 0.09, 0.83, -0.238, glow, 1, neck, 0);
-  }
-  if (lunar) {
-    const crown = new THREE.TorusGeometry(0.119, 0.018, 6, 22, Math.PI * 1.43);
-    crown.rotateZ(Math.PI * 0.10); crown.translate(0, 1.31, -0.15);
-    b.add(crown, glow, 5, neck);
-    b.oval(0.026, 0.041, 0.018, 0.036, 1.317, -0.161, trim, 5, neck);
-    for (const side of [-1, 1]) {
-      b.oval(0.117, 0.063, 0.136, side * 0.195, 0.669, 0.01, trim, 0, [0, 0, 0], side * -0.23);
-      for (let i = 0; i < 3; i++) b.oval(0.013, 0.014, 0.012, side * (0.132 + i * 0.044), 0.659 - i * 0.014, -0.119, glow, 0, [0, 0, 0], 0, 6);
-    }
-  } else if (eclipse) {
-    b.oval(0.117, 0.087, 0.111, -0.204, 0.667, 0.061, cloth, 0, [0, 0, 0], -0.29);
-    b.oval(0.091, 0.065, 0.113, 0.195, 0.659, 0.052, trim, 0, [0, 0, 0], 0.24);
-    for (const side of [-1, 1]) {
-      const panel = new THREE.ConeGeometry(0.079, 0.34, 4);
-      panel.rotateX(Math.PI - 0.37); panel.translate(side * 0.14, 0.414, 0.213);
-      b.add(panel, cloth, 0, [0, 0, 0]);
-      b.box(0.065, 0.016, 0.02, side * 0.11, 1.085, -0.192, glow, 1, neck, null, 0, side * 0.40);
-    }
-    b.oval(0.025, 0.037, 0.011, 0, 1.12, -0.194, glow, 5, neck);
-  } else {
-    for (const side of [-1, 1]) {
-      b.oval(0.103, 0.05, 0.125, side * 0.2, 0.662, 0.01, trim, 0, [0, 0, 0], side * -0.28);
-      b.box(0.10, 0.18, 0.02, side * 0.101, 0.50, -0.167, glow, 0, null, null, 0, side * 0.28);
-    }
-    const crest = new THREE.OctahedronGeometry(0.052);
-    crest.scale(1, 1.3, 0.48); crest.translate(0, 1.137, -0.143); b.add(crest, glow, 5, neck);
-  }
-  b.accW = 0;
 }
 
 // roupas (presas ao tronco; macacão e pijama cobrem as pernas também)
@@ -554,7 +499,7 @@ export class CatAvatar {
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; this.tagCanvas = c;
     const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
-    this.tag.scale.set(1.3, 0.49, 1); this.tag.position.y = 1.62; this.tag.renderOrder = 5; this.root.add(this.tag); this.drawTag();
+    this.tag.scale.set(1.3, 0.49, 1); this.tag.position.y = this.look.skin ? 1.88 : 1.62; this.tag.renderOrder = 5; this.root.add(this.tag); this.drawTag();
   }
   drawTag() {
     if (!this.tag) return;
@@ -584,7 +529,7 @@ export class CatAvatar {
     const kb = new THREE.Mesh(classic ? _classicKbGeo : _kbGeo, _angelMat); kb.position.set(0, 0.5, -0.42); kb.rotation.x = -0.35; kb.frustumCulled = false; g.add(kb);
     this.angel = { g, W, kb, style }; this.root.add(g);
   }
-  setLook(look) { this.look = cleanLook(look); this.mesh.geometry.dispose(); this.mesh.geometry = buildCatGeometry(this.look, this.extra); this.mesh.castShadow = !this.look.laser; this.scale = this.baseScale * AGE_SCALE[this.look.age] * (this.look.inf ? 1.1 : 1); this.root.scale.setScalar(this.scale); this._angel(); }
+  setLook(look) { this.look = cleanLook(look); this.mesh.geometry.dispose(); this.mesh.geometry = buildCatGeometry(this.look, this.extra); this.mesh.castShadow = !this.look.laser; this.scale = this.baseScale * AGE_SCALE[this.look.age] * (this.look.inf ? 1.1 : 1); this.root.scale.setScalar(this.scale); if (this.tag) this.tag.position.y = this.look.skin ? 1.88 : 1.62; this._angel(); }
   setName(name, sub) { this.name = name; if (sub != null) this.sub = sub; this.drawTag(); }
   say(text, secs) { this.bubble = text; this.bubbleT = secs || 5; this.drawTag(); }
   setEmote(id) { this.emote = id; this.emoteT = 0; const e = EMOTES.find((x) => x.id === id); if (e && id !== 3 && id !== 4) this.say(e.icon, 2.5); }
