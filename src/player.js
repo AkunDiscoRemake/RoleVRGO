@@ -82,7 +82,7 @@ export class Player {
       this.yaw -= e.movementX * 0.0024; this.pitch = clamp(this.pitch - e.movementY * 0.0024, -1.5, 1.5);
     });
   }
-  _press() { this.trigger = true; if (this.onTrigger && this.onTrigger()) { this.consumed = true; return; } this.consumed = false; let g = false; for (const h of this.hands) if (h.touch || h.nearT > 0) { h.grab = true; g = true; } if (!g) this.walkHeld = true; else emit('grab'); }
+  _press(fromPad = false) { this.trigger = true; if (this.onTrigger && this.onTrigger(fromPad)) { this.consumed = true; return; } this.consumed = false; let g = false; for (const h of this.hands) if (h.touch || h.nearT > 0) { h.grab = true; g = true; } if (!g) this.walkHeld = true; else emit('grab'); }
   _release() { if (!this.trigger) return; this.trigger = false; this.walkHeld = false; for (const h of this.hands) h.grab = false; if (this.onRelease) this.onRelease(); }
   pulse(i, ms) { const s = this.active && this.active.userData.src; const gp = s && s.gamepad; const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) { try { a.pulse(i, ms); } catch (e) { /* sem vibração */ } } }
   jumpPress() { if (this.grounded && !this.frozen && !this.swimming) { this.vel.y = 4.6 * this.jumpMul; this.grounded = false; emit('jump'); } else if (this.swimming) this.vel.y += 2.5; }
@@ -116,7 +116,16 @@ export class Player {
     const dz = (v) => (Math.abs(v) < 0.18 ? 0 : clamp(v, -1, 1));
     this.gpMove.x = clamp(dz(mx) + this.touchMove.x, -1, 1); this.gpMove.y = clamp(dz(my) + this.touchMove.y, -1, 1); this.gpAim.x += (dz(ax) - this.gpAim.x) * 0.5; this.gpAim.y += (dz(ay) - this.gpAim.y) * 0.5; this.gpFound = found;
     const down = (i) => B[i] && !prev[i];
-    const trig = !!(B[7] || B[0]); if (trig !== this.gpTrig) { this.gpTrig = trig; if (trig) this._press(); else this._release(); }
+    if (this.menuOpen && this.menuOpen()) {
+      const axis = Math.max(Math.abs(mx), Math.abs(my)) < 0.55 ? 0 : Math.abs(mx) > Math.abs(my) ? Math.sign(mx) : 2 * Math.sign(my);
+      const direction = down(12) ? -2 : down(13) ? 2 : down(14) ? -1 : down(15) ? 1 : axis !== this.menuAxis ? axis : 0;
+      this.menuAxis = axis;
+      if (direction && this.onMenuMove) this.onMenuMove(direction);
+      if (found) this.gpMove.x = this.gpMove.y = 0;
+    } else {
+      this.menuAxis = 0;
+    }
+    const trig = !!(B[7] || B[0]); if (trig !== this.gpTrig) { this.gpTrig = trig; if (trig) this._press(true); else this._release(); }
     this.gpBlock = !!B[6];
     if (down(this.card ? 3 : 1) && this.grounded && !this.frozen && !this.swimming) this.jumpPress();
     if (down(2)) this.cycleView();

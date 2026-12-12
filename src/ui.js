@@ -62,8 +62,10 @@ export const ui = {
     this.cross = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.007, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, fog: false, depthTest: false })); this.cross.position.z = -0.6; this.cross.renderOrder = 30; camera.add(this.cross);
     player.onMenu = () => this.toggle();
     player.onBack = () => this.quick();
+    player.menuOpen = () => this.open;
+    player.onMenuMove = (direction) => this.moveFocus(direction);
     player.typing = () => this.open && this.page === 'kb';
-    G.uiClick = () => this.click();
+    G.uiClick = (fromPad) => this.click(fromPad);
     on('toast', (t, c) => { this.toasts.push({ t, c: c || '#fff', life: 4.5 }); if (this.toasts.length > 3) this.toasts.shift(); this.hudDirty = true; });
     for (const ev of ['hp', 'xp', 'coins', 'net', 'combo', 'map', 'event', 'rec']) on(ev, () => { this.hudDirty = true; });
     on('view', (m) => { S.toast('📷 Câmera: ' + ['1ª pessoa', '2ª pessoa', '3ª pessoa'][m - 1], '#bfe6ff'); this.dirty = true; });
@@ -199,7 +201,7 @@ export const ui = {
   // ---------- casa ----------
   p_q_home() {
     this.qhead('🏠 Casa'); const hm = home.my(), hs = HOUSES.find((x) => x.id === hm.t) || HOUSES[0], mine = home.mine(), l = home.cur();
-    if (!mine) { this.qrow(0, '🏠 Ir para minha casa', hs.icon + ' ' + hs.n + ' · ' + l.it.length + ' móveis', () => { this.hide(); home.goMine(G); }, { bg: '#3a9a5a' });
+    if (!mine) { this.qrow(0, '🏠 Ir para minha casa', hs.icon + ' ' + hs.n + ' · ' + l.it.length + ' móveis', () => this.goHome(), { bg: '#3a9a5a' });
       this.qrow(1, '🏡 Trocar / comprar casa', HOUSES.filter((x) => hm.has.indexOf(x.id) >= 0).length + '/' + HOUSES.length + ' casas', () => { this.page = 'q_houses'; this.scroll = 0; }, { bg: '#4a5cc8' });
       this.qrow(2, '🔒 Visitas: ' + ['Todos', 'Só amigos', 'Trancada'][hm.lock], 'Quem pode entrar na sua casa', () => home.setLock((hm.lock + 1) % 3), { bg: '#33355a' });
       this.text(384, 270, G.mapId === 'home' ? 'Você está visitando: ' + home.ownerName : 'Visite amigos em Social (botão 🏠).', { a: 'center', fs: 14, c: '#bfe6ff', b: false, max: 330 }); return; }
@@ -235,7 +237,17 @@ export const ui = {
     this.text(384, 480, 'Todos na sala veem seus objetos.', { a: 'center', fs: 13, c: '#99a', b: false });
   },
   p_q_emotes() { this.qhead('😺 Emotes'); EMOTES.forEach((e, i) => this.btn(224 + (i % 2) * 162, 64 + Math.floor(i / 2) * 58, 156, 52, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { bg: '#4a5cc8', fs: 18 })); },
-  p_q_travel() { this.qhead('🗺 Viajar'); const ids = MAP_ORDER.filter((id) => id === 'village' || S.d.maps.indexOf(id) >= 0); const off = this.qpager(ids.length, 6); ids.slice(off, off + 6).forEach((id, i) => this.qrow(i, MAP_ICONS[id] + ' ' + MAPS[id].name, id === G.mapId ? 'Você está aqui' : 'Toque para viajar', () => { this.hide(); G.travel(id); }, { off: id === G.mapId, bg: '#4a5cc8' })); if (ids.length < MAP_ORDER.length) this.text(384, 440, 'Outros mapas: entre pelos portais da Vila.', { a: 'center', fs: 13, c: '#99a', b: false }); },
+  goHome() { if (home.goMine(G)) this.hide(); },
+  p_q_travel() {
+    this.qhead('🗺 Viajar');
+    const maps = MAP_ORDER.filter((id) => id === 'village' || S.d.maps.indexOf(id) >= 0);
+    const ids = ['home', ...maps], off = this.qpager(ids.length, 6);
+    ids.slice(off, off + 6).forEach((id, i) => {
+      if (id === 'home') this.qrow(i, '🏠 Ir para minha casa', home.mine() ? 'Você está aqui' : 'Toque para viajar', () => this.goHome(), { off: home.mine(), bg: '#3a9a5a' });
+      else this.qrow(i, MAP_ICONS[id] + ' ' + MAPS[id].name, id === G.mapId ? 'Você está aqui' : 'Toque para viajar', () => { this.hide(); G.travel(id); }, { off: id === G.mapId, bg: '#4a5cc8' });
+    });
+    if (maps.length < MAP_ORDER.length) this.text(384, 440, 'Outros mapas: entre pelos portais da Vila.', { a: 'center', fs: 13, c: '#99a', b: false });
+  },
   p_q_use() { this.qhead('🍖 Comida'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_job'; }, { bg: '#33355a' }); const ids = Object.keys(ITEMS).filter((id) => ITEMS[id].k === 'food' && (S.count(id) || id === 'snack')), off = this.qpager(ids.length, 6);
     ids.slice(off, off + 6).forEach((id, i) => { const it = ITEMS[id], c = S.count(id); this.qrow(i, it.n + '  x' + c, (it.heal ? '+' + it.heal + ' de vida' : '') + (it.boost ? (it.heal ? ' · ' : '') + '+20% de XP por ' + Math.round(it.boost / 60 * 10) / 10 + ' min' : ''), () => S.useItem(id), { off: !c, bg: '#3a9a5a' }); });
     this.text(384, 446, 'Vida: ' + Math.round(S.hp) + '/' + S.maxHp() + ' · comida nas mercearias ou feita por cozinheiros', { a: 'center', fs: 12, c: '#99a', b: false, max: 320 }); },
@@ -285,7 +297,7 @@ export const ui = {
     if (page === 'social') this._loadRooms();
     this.dirty = true;
   },
-  hide() { this.open = false; G.uiOpen = false; this.panel.visible = false; this.hl.visible = false; this.dot.visible = false; play('close', 0.4); },
+  hide() { this.open = false; this.focusIndex = null; G.uiOpen = false; this.panel.visible = false; this.hl.visible = false; this.dot.visible = false; play('close', 0.4); },
 
   // ---------- ponteiro ----------
   pointer() {
@@ -305,8 +317,33 @@ export const ui = {
     const lx = _hit.dot(_r), ly = _hit.dot(_u); if (Math.abs(lx) > PW / 2 || Math.abs(ly) > PH / 2) return null;
     G.uiDist = t; return { x: (lx / PW + 0.5) * W, y: (0.5 - ly / PH) * H, lx, ly };
   },
-  click() {
-    if (!this.open) return false; const p = this.pointer(); if (!p) { if (this.page !== 'kb') this.hide(); return true; }
+  moveFocus(direction) {
+    if (this.dirty) { this.dirty = false; this.draw(); }
+    const selected = this.widgets[this.focusIndex] || this.hover;
+    const x = selected ? selected.x + selected.w / 2 : W / 2;
+    const y = selected ? selected.y + selected.h / 2 : H / 2;
+    let best = Infinity;
+    this.widgets.forEach((w, i) => {
+      if (w.off || w === selected) return;
+      const dx = w.x + w.w / 2 - x, dy = w.y + w.h / 2 - y;
+      const ahead = (Math.abs(direction) === 1 ? dx : dy) * Math.sign(direction);
+      const aside = Math.abs(Math.abs(direction) === 1 ? dy : dx);
+      if (ahead <= 1) return;
+      const score = ahead + 3 * aside;
+      if (score < best) { best = score; this.focusIndex = i; }
+    });
+  },
+  click(fromPad) {
+    if (!this.open) return false;
+    if (this.dirty) { this.dirty = false; this.draw(); }
+    const focused = fromPad && this.widgets[this.focusIndex];
+    if (focused) {
+      if (focused.off) play('error', 0.4);
+      else { play('click', 0.5); focused.cb(); this.dirty = true; }
+      return true;
+    }
+    if (!fromPad) this.focusIndex = null;
+    const p = this.pointer(); if (!p) { if (this.page !== 'kb') this.hide(); return true; }
     for (let i = this.widgets.length - 1; i >= 0; i--) { const w = this.widgets[i]; if (p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h) { if (w.off) play('error', 0.4); else { play('click', 0.5); w.cb(); this.dirty = true; } return true; } }
     return true;
   },
@@ -324,6 +361,7 @@ export const ui = {
     if (this.dirty) { this.dirty = false; this.draw(); }
     const p = this.pointer(); let hov = null;
     if (p) { this.dot.visible = true; this.dot.position.set(p.lx, p.ly, 0.004); for (let i = this.widgets.length - 1; i >= 0; i--) { const w = this.widgets[i]; if (p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h) { hov = w; break; } } } else this.dot.visible = false;
+    hov = this.widgets[this.focusIndex] || hov;
     if (hov !== this.hover) { this.hover = hov; if (hov) { play('hover', 0.25); this.hl.visible = true; this.hl.scale.set(hov.w / W * PW, hov.h / H * PH, 1); this.hl.position.set(((hov.x + hov.w / 2) / W - 0.5) * PW, (0.5 - (hov.y + hov.h / 2) / H) * PH, 0.002); } else this.hl.visible = false; }
     // fecha se o jogador se afastar
     if (this.panel.position.distanceToSquared(this.player.pos) > 16) this.hide();
@@ -342,6 +380,7 @@ export const ui = {
   pager(n, per, y) { const pages = Math.max(1, Math.ceil(n / per)); this.scroll = clamp(this.scroll, 0, pages - 1); if (pages > 1) { this.btn(560, y, 50, 36, '◀', () => { this.scroll--; }, { off: this.scroll <= 0 }); this.text(650, y + 18, (this.scroll + 1) + '/' + pages, { a: 'center' }); this.btn(690, y, 50, 36, '▶', () => { this.scroll++; }, { off: this.scroll >= pages - 1 }); } return this.scroll * per; },
 
   draw() {
+    if (this.page !== this.focusPage) { this.focusPage = this.page; this.focusIndex = null; }
     const g = this.g; this.widgets.length = 0; this.hover = null; this.hl.visible = false;
     g.clearRect(0, 0, W, H);
     if (!this['p_' + this.page]) this.page = 'map'; // página inválida: volta para o mapa em vez de quebrar
@@ -368,10 +407,11 @@ export const ui = {
     const h = G.sky.hour; this.text(34, 376, (h > 6 && h < 18 ? '☀ Dia' : '🌙 Noite') + ' — ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + '   |   ' + weather.info().i + ' ' + weather.info().n + (weather.season ? ' · ' + { xmas: '🎄 Natal', halloween: '🎃 Halloween', newyear: '🎆 Ano Novo' }[weather.season] : '') + '   |   Sala: ' + G.roomName + ' (' + (G.roomPublic ? 'pública' : 'privada') + ')', { fs: 17 });
     this.text(34, 404, 'Jogadores neste mapa: ' + (G.remotes.size + 1) + '   |   Online no jogo: ' + (net.online ? Math.max(1, net.onlineCount()) : 0) + '   |   Rede: ' + (net.online ? net.status : 'offline'), { fs: 17 });
     this.text(34, 430, 'Você: ' + S.name + ' — Nv ' + S.d.level + ' — ' + S.d.coins + ' moedas' + (S.d.prof ? ' — ' + PROFS[S.d.prof].n : ''), { fs: 17, c: '#9cf09c' });
-    this.btn(20, 458, 160, 40, '❓ Como jogar', () => { this.page = 'help'; }, { bg: '#33355a', fs: 17 });
-    this.btn(190, 458, 200, 40, '🌐 ' + langName(), () => { const i = LANGS.findIndex((l) => l[0] === LANG); setLang(LANGS[(i + 1) % LANGS.length][0]); emit('saveNow'); this.msg = '...'; setTimeout(() => location.reload(), 600); }, { bg: '#33355a', fs: 17 });
-    this.btn(400, 458, 165, 40, '🎙 Chat de voz', () => { this.page = 'voice'; }, { bg: '#33355a', fs: 17 });
-    this.btn(575, 458, 173, 40, '🌟 Eventos', () => { this.page = 'events'; }, { bg: '#33355a', fs: 17 });
+    this.btn(20, 458, 140, 40, '🏠 Minha casa', () => this.goHome(), { bg: '#3a8268', fs: 17, off: home.mine() });
+    this.btn(167, 458, 140, 40, '❓ Como jogar', () => { this.page = 'help'; }, { bg: '#33355a', fs: 17 });
+    this.btn(314, 458, 140, 40, '🌐 ' + langName(), () => { const i = LANGS.findIndex((l) => l[0] === LANG); setLang(LANGS[(i + 1) % LANGS.length][0]); emit('saveNow'); this.msg = '...'; setTimeout(() => location.reload(), 600); }, { bg: '#33355a', fs: 17 });
+    this.btn(461, 458, 140, 40, '🎙 Chat de voz', () => { this.page = 'voice'; }, { bg: '#33355a', fs: 17 });
+    this.btn(608, 458, 140, 40, '🌟 Eventos', () => { this.page = 'events'; }, { bg: '#33355a', fs: 17 });
   },
   p_events() {
     const current = currentEvent(net.now());

@@ -222,7 +222,13 @@ export const home = {
   spare(id) { return (this.my().own[id] || 0) - this.placed(id); },
   cur() { const h = this.my(); return layout(h, h.t); },
   // abre a própria casa
-  goMine(G) { this.G = G; this.owner = this.myId(); this.ownerName = S.name; this.data = this.my(); G.homeDef = homeDef(this.data, this.owner, S.name, true); G.travel('home'); },
+  goMine(G) {
+    if (G.pending) return false;
+    this.G = G; this.owner = this.myId(); this.ownerName = S.name; this.data = this.my();
+    G.homeDef = homeDef(this.data, this.owner, S.name, true);
+    G.travel('home');
+    return true;
+  },
   // visita a casa de outro jogador (busca na nuvem respeitando o cadeado)
   async visit(G, id, name) {
     this.G = G; if (!id || id === this.myId()) { this.goMine(G); return ''; }

@@ -79,7 +79,7 @@ export const G = {
     this.fadeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })); this.fadeMesh.renderOrder = 999; this.fadeMesh.visible = false; camera.add(this.fadeMesh);
     this.bobber = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xff4040 })); this.bobber.visible = false; scene.add(this.bobber);
     this.line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0xffffff })); this.line.frustumCulled = false; this.line.visible = false; scene.add(this.line);
-    player.onTrigger = () => this.onTrigger(); player.onRelease = () => { host.mouse(false); if (this.def && this.def.release) this.def.release(this); };
+    player.onTrigger = (fromPad) => this.onTrigger(fromPad); player.onRelease = () => { host.mouse(false); if (this.def && this.def.release) this.def.release(this); };
     this.tpBall = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshBasicMaterial({ color: 0x60e8ff, transparent: true, opacity: 0.85, fog: false })); this.tpBall.visible = false; this.tpBall.renderOrder = 8; scene.add(this.tpBall);
     this.tpArc = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(player.tp.pts, 3).setUsage(THREE.DynamicDrawUsage)), new THREE.LineBasicMaterial({ color: 0x60e8ff, transparent: true, opacity: 0.9, fog: false })); this.tpArc.frustumCulled = false; this.tpArc.visible = false; scene.add(this.tpArc);
     on('teleported', () => { play('portal', 0.45, 0, 1.5); const p = player.pos; this.fx.burst(p.x, p.y + 0.6, p.z, 0x60e8ff, 18, 3, 1); });
@@ -365,9 +365,9 @@ export const G = {
     for (const c of this.E.chests) if (!c.hidden && !c.open) test(c.x, c.y + 0.4, c.z, 0.6, { chest: c }, 4);
     this.aimT = bt; return best;
   },
-  onTrigger() {
+  onTrigger(fromPad) {
     if (!this.world || this.pending) return true;
-    if (this.uiClick && this.uiClick()) return true;
+    if (this.uiClick && this.uiClick(fromPad)) return true;
     host.mouse(true); if (host.press(this)) return true;
     if (maker.editing && this.mapId === 'custom') { maker.act(); return true; }
     if (home.editing && home.mine()) { home.act(); return true; }
