@@ -15,7 +15,7 @@ import { weather } from './weather.js';
 import { mounts } from './mounts.js';
 import { jobs } from './jobs.js';
 import { gp } from './gp.js';
-import { CatAvatar, defaultLook, cleanLook, FUR_COLORS, EYE_COLORS, PATTERNS, AGES, PRESETS, SPECIAL_SKINS, canWearSkin, allowedSkin } from './cat.js';
+import { CatAvatar, defaultLook, cleanLook, FUR_COLORS, EYE_COLORS, PATTERNS, AGES, PRESETS, SPECIAL_SKINS, canWearSkin, allowedSkin, CAT_MODEL_STYLES } from './cat.js';
 import { store, emit, on } from './util.js';
 import { touch } from './touch.js';
 import { marker } from './marker.js';
@@ -105,8 +105,29 @@ function buildLobby() {
   swatches($('fur'), FUR_COLORS, 'fur'); swatches($('fur2'), FUR_COLORS, 'fur2'); swatches($('eyes'), EYE_COLORS, 'eyes');
   const pt = $('pattern'); pt.innerHTML = ''; PATTERNS.forEach((p, i) => { const b = document.createElement('button'); b.className = 'chip' + (look.pattern === i ? ' on' : ''); b.textContent = p; b.onclick = () => { look.pattern = i; store.set('look', look); setPreview(); buildLobby(); }; pt.appendChild(b); });
   const ag = $('age'); if (ag) { ag.innerHTML = ''; AGES.forEach((n, i) => { const b = document.createElement('button'); b.className = 'chip' + ((look.age | 0) === i ? ' on' : ''); b.textContent = ['🐈 ', '🎒 ', '🍼 '][i] + n; b.onclick = () => { look.age = i; store.set('look', look); setPreview(); buildLobby(); }; ag.appendChild(b); }); }
-  const pr = $('presets'); if (pr) { pr.innerHTML = ''; PRESETS.forEach((p) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = p.n; b.onclick = () => { look = cleanLook(Object.assign({}, p.look, { acc: look.acc || 0, hat: p.look.hat })); if (p.look.hat) { const sv = store.get('save', null); if (sv && sv.d && Array.isArray(sv.d.hats) && sv.d.hats.indexOf(p.look.hat) < 0) { sv.d.hats.push(p.look.hat); store.set('save', sv); } look._gift = p.look.hat; } store.set('look', look); setPreview(); buildLobby(); }; pr.appendChild(b); }); }
+  const pr = $('presets'); if (pr) { pr.innerHTML = ''; PRESETS.forEach((p) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = p.n; b.onclick = () => { look = cleanLook(Object.assign({}, p.look, { acc: look.acc || 0, hat: p.look.hat, modelStyle: look.modelStyle })); if (p.look.hat) { const sv = store.get('save', null); if (sv && sv.d && Array.isArray(sv.d.hats) && sv.d.hats.indexOf(p.look.hat) < 0) { sv.d.hats.push(p.look.hat); store.set('save', sv); } look._gift = p.look.hat; } store.set('look', look); setPreview(); buildLobby(); }; pr.appendChild(b); }); }
   buildSpecialSkins();
+  drawCatModelOptions();
+}
+function drawCatModelOptions() {
+  const group = $('catModel');
+  group.replaceChildren();
+  for (const style of CAT_MODEL_STYLES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (look.modelStyle === style.id ? ' on' : '');
+    b.setAttribute('aria-pressed', String(look.modelStyle === style.id));
+    b.textContent = style.name;
+    b.onclick = () => {
+      if (look.modelStyle === style.id) return;
+      look.modelStyle = style.id;
+      store.set('look', look);
+      setPreview();
+      drawCatModelOptions();
+      group.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    };
+    group.appendChild(b);
+  }
 }
 function drawRooms(list) {
   const el = $('rooms'), counts = net.roomCounts(); el.innerHTML = '';

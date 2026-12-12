@@ -15,6 +15,7 @@ export function setLang(l) { try { localStorage.setItem('rv_lang', JSON.stringif
 export function langName() { const l = LANGS.find((x) => x[0] === LANG); return l ? l[1] : LANG; }
 // textos fixos do index.html (lobby)
 const HTML = {
+  'Modelo do gato': ['Cat model', 'Modelo del gato', 'Модель кота'],
   'Ativar admin': ['Activate admin access', 'Activar acceso de administrador', 'Активировать доступ администратора'],
   'Skins especiais': ['Special skins', 'Aspectos especiales', 'Особые облики'],
   'Mapas públicos da comunidade': ['Public community maps', 'Mapas públicos de la comunidad', 'Публичные карты сообщества'],

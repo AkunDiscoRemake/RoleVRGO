@@ -12,7 +12,7 @@ import { admin, EFFECTS, EVENTS_ADM } from './admin.js';
 import { ENEMIES, BOSS_NAMES, PETS } from './data.js';
 import { maker, SKIES, GROUNDS, MOODS, AMBS, COLORS, CAT_ORDER } from './maker.js';
 import { rec } from './rec.js';
-import { FUR_COLORS, EYE_COLORS, PATTERNS, HATS, EMOTES, roundRect, AGES, OUTFITS, LASERS, PRESETS, SPECIAL_SKINS, canWearSkin, allowedSkin } from './cat.js';
+import { FUR_COLORS, EYE_COLORS, PATTERNS, HATS, EMOTES, roundRect, AGES, OUTFITS, LASERS, PRESETS, SPECIAL_SKINS, canWearSkin, allowedSkin, CAT_MODEL_STYLES } from './cat.js';
 import { voice } from './voice.js';
 import { mounts, MOUNTS } from './mounts.js';
 import { jobs, JOBS, COOK, priceOf } from './jobs.js';
@@ -174,7 +174,8 @@ export const ui = {
     this.text(384, 424, 'Materiais vêm de mineração, coleta e pesca.', { a: 'center', fs: 13, c: '#99a', b: false });
   },
   p_q_avatar() {
-    this.btn(224, 416, 320, 34, 'Skins especiais', () => { this.page = 'q_skins'; }, { bg: '#5a438e' });
+    this.btn(224, 416, 156, 34, 'Skins especiais', () => { this.page = 'q_skins'; }, { bg: '#5a438e' });
+    this.btn(388, 416, 156, 34, 'Modelo do gato', () => { this.page = 'q_catmodel'; }, { bg: '#33355a' });
     this.qhead('🐱 Avatar'); const L = S.look, d = S.d;
     const cyc = (list, key, dir) => { const i = list.indexOf(L[key]); L[key] = list[(i + dir + list.length) % list.length]; this._look(); };
     const row = (i, label, value, color, prev, next) => { const y = 64 + i * 58; this.btn(224, y, 60, 52, '◀', prev, { bg: '#33355a' }); this.btn(484, y, 60, 52, '▶', next, { bg: '#33355a' }); const g = this.g; g.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(g, 290, y, 188, 52, 9); g.fill(); this.text(384, y + 15, label, { a: 'center', fs: 14, c: '#bfe6ff', b: false }); if (color) { g.fillStyle = color; roundRect(g, 344, y + 26, 80, 20, 6); g.fill(); } else this.text(384, y + 36, value, { a: 'center', fs: 17, max: 180 }); };
@@ -196,7 +197,7 @@ export const ui = {
   p_q_presets() {
     this.qhead('✨ Avatares prontos'); const off = this.qpager(PRESETS.length, 6);
     PRESETS.slice(off, off + 6).forEach((p, i) => { const L = p.look; this.qrow(i, p.n, AGES[L.age] + ' · ' + OUTFITS[L.outfit] + (L.laser ? ' · laser ' + LASERS[L.laser][0].toLowerCase() : ''), () => {
-      const keep = S.look.acc || 0; S.look = Object.assign({}, L, { acc: keep }); if (L.hat && S.d.hats.indexOf(L.hat) < 0) S.d.hats.push(L.hat); if (p.egg) { S.toast('🎄 Easter egg: Trio da Ceia (homenagem a @frostyresenha)', '#ffd76a'); play('secret', 0.6); } this._look(); }, { bg: p.egg ? '#a03a4a' : '#4a5cc8' }); });
+      const keep = S.look.acc || 0; S.look = Object.assign({}, L, { acc: keep, modelStyle: S.look.modelStyle }); if (L.hat && S.d.hats.indexOf(L.hat) < 0) S.d.hats.push(L.hat); if (p.egg) { S.toast('🎄 Easter egg: Trio da Ceia (homenagem a @frostyresenha)', '#ffd76a'); play('secret', 0.6); } this._look(); }, { bg: p.egg ? '#a03a4a' : '#4a5cc8' }); });
     this.text(384, 446, 'Seu acessório conquistado continua. Ajuste depois em Avatar.', { a: 'center', fs: 13, c: '#99a', b: false, max: 330 });
   },
   p_q_skins() {
@@ -206,6 +207,13 @@ export const ui = {
     SPECIAL_SKINS.forEach((skin, index) => {
       const available = canWearSkin(skin, S.d.level, admin.is);
       this.qrow(index + 1, skin.n, skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
+    });
+  },
+  p_q_catmodel() {
+    this.qhead('Modelo do gato');
+    this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_avatar'; }, { bg: '#33355a' });
+    CAT_MODEL_STYLES.forEach((style, i) => {
+      this.qrow(i, style.name, null, () => { S.look.modelStyle = style.id; this._look(); }, { sel: S.look.modelStyle === style.id, bg: '#4a5cc8' });
     });
   },
   // ---------- casa ----------
@@ -500,8 +508,9 @@ export const ui = {
     sw(160, 'Pelagem', FUR_COLORS, 'fur'); sw(204, 'Detalhe', FUR_COLORS, 'fur2'); sw(248, 'Olhos', EYE_COLORS, 'eyes');
     this.text(20, 309, 'Padrão', { fs: 16 }); PATTERNS.forEach((p, i) => this.btn(130 + i * 103, 292, 98, 34, p, () => { L.pattern = i; this._look(); }, { sel: L.pattern === i, fs: 15, bg: '#33355a' }));
     this.text(20, 353, 'Chapéu', { fs: 16 }); d.hats.slice(0, 10).forEach((h, i) => this.btn(130 + (i % 5) * 124, 336 + Math.floor(i / 5) * 40, 119, 34, HATS[h], () => { L.hat = h; this._look(); }, { sel: L.hat === h, fs: 14, bg: '#33355a' }));
-    const s = d.stats; this.text(20, 438, 'Minérios ' + (s.mine || 0) + ' · Golpes ' + (s.hit || 0) + ' · Vitórias ' + (s.ko || 0) + ' · Peixes ' + (s.fish || 0) + ' · Baús ' + (s.chest || 0) + ' · Segredos ' + d.secrets.length, { fs: 15, c: '#9cf09c' });
-    this.text(20, 466, 'A aparência aparece para os outros jogadores (você vê suas patas na cor da pelagem).', { fs: 14, c: '#99a', b: false });
+    this.text(20, 429, 'Modelo do gato', { fs: 16 });
+    CAT_MODEL_STYLES.forEach((style, i) => this.btn(174 + i * 177, 411, 167, 36, style.name, () => { L.modelStyle = style.id; this._look(); }, { sel: L.modelStyle === style.id, bg: '#33355a', fs: 16 }));
+    const s = d.stats; this.text(20, 475, 'Minérios ' + (s.mine || 0) + ' · Golpes ' + (s.hit || 0) + ' · Vitórias ' + (s.ko || 0) + ' · Peixes ' + (s.fish || 0) + ' · Baús ' + (s.chest || 0) + ' · Segredos ' + d.secrets.length, { fs: 15, c: '#9cf09c' });
   },
   _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
   p_emotes() {
