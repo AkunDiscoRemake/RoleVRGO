@@ -375,7 +375,9 @@ export const ui = {
   update(dt) {
     // HUD
     for (const t of this.toasts) t.life -= dt; if (this.toasts.length && this.toasts[0].life <= 0) { this.toasts.shift(); this.hudDirty = true; }
-    this.hudT -= dt; if (this.hudDirty && this.hudT <= 0) { this.hudDirty = false; this.hudT = 0.2; this.drawHud(); }
+    const machine=G.world?.echoes?.active>=0&&!this.open;
+    if(machine||this.machineLast!==machine){this.hudDirty=true;this.hudT=Math.min(this.hudT,.033);this.machineLast=machine;}
+    this.hudT -= dt; if (this.hudDirty && this.hudT <= 0) { this.hudDirty = false; this.hudT = machine ? .033 : .2; this.drawHud(); }
     this.cross.visible = this.player.desktop;
     const modeLabel = !(G.festival?.id>=0) && G.mapId!=='echoes' && G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
     if (modeLabel !== this._ml) { this._ml = modeLabel; this.hudDirty = true; }
@@ -455,13 +457,14 @@ export const ui = {
     const r=G.world?.echoes;
     if(!r){this.page='map';return;}
     this.text(38,103,'Fase '+r.level+'  ·  '+r.page[0],{fs:29,c:'#ffdd94'});
-    this.text(38,150,r.trial?'Vença a prova e atravesse o arco verde.':'Colete as três estrelas e entre na prova.',{fs:19});
+    this.text(38,150,r.trial?'Vença a prova, ligue as 3 máquinas e entre no arco.':'Colete as três estrelas e entre na prova.',{fs:19});
     for(let i=0;i<3;i++){
       const found=i<r.next;
       this.text(45,211+i*54,found?'★  '+r.page[i+2]:'☆  Memória '+(i+1),{fs:22,c:found?'#ffdb88':'#bbb3dc'});
     }
     this.wrap(38,356,r.guide+' · '+r.context,684,20,{fs:16,c:'#a4f3db'});
     this.btn(270,420,203,54,'Diário',()=>{this.page='journal';this.scroll=(r.level-1)%book.length;});
+    this.text(492,444,net.online?'Equipe na fase · '+(net.peers.size+1):'Solo · offline',{fs:17,c:'#ffdf8a'});
     this.btn(38,420,210,54,'Voltar ao mapa',()=>{this.page='map';});
   },
   p_map() {
@@ -903,7 +906,8 @@ export const ui = {
   // ---------- HUD ----------
   drawHud() {
     const g = this.hg, d = S.d; g.clearRect(0, 0, 512, 160); if (!d) return;
-    let y = 94; for (let i = this.toasts.length - 1; i >= ((G.adminLabel || this._ml) ? Math.max(0, this.toasts.length - 2) : 0); i--) { const t = this.toasts[i]; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = t.t; while (s.length > 4 && g.measureText(s).width > 490) s = s.slice(0, -2); const w = g.measureText(s).width + 20; g.fillStyle = 'rgba(49,29,90,0.94)'; roundRect(g, 256 - w / 2, y - 14, w, 28, 9); g.fill(); g.fillStyle = t.c; g.fillText(s, 256, y + 1); y -= 31; }
+    const timing=G.world?.echoes?.active>=0&&!this.open;
+    let y = 94; for (let i = timing?-1:this.toasts.length - 1; i >= ((G.adminLabel || this._ml) ? Math.max(0, this.toasts.length - 2) : 0); i--) { const t = this.toasts[i]; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = t.t; while (s.length > 4 && g.measureText(s).width > 490) s = s.slice(0, -2); const w = g.measureText(s).width + 20; g.fillStyle = 'rgba(49,29,90,0.94)'; roundRect(g, 256 - w / 2, y - 14, w, 28, 9); g.fill(); g.fillStyle = t.c; g.fillText(s, 256, y + 1); y -= 31; }
     g.fillStyle = 'rgba(42,25,82,0.93)'; roundRect(g, 26, 112, 460, 44, 14); g.fill();
     g.textAlign = 'left'; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText('Nv ' + d.level, 40, 134);
     g.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(g, 100, 127, 110, 14, 7); g.fill(); g.fillStyle = '#67e2ff'; roundRect(g, 100, 127, Math.max(14, 110 * d.xp / S.xpNeed()), 14, 7); g.fill();
@@ -920,6 +924,13 @@ export const ui = {
     if (this._ml) { g.textAlign = 'center'; g.font = 'bold 19px "Trebuchet MS",sans-serif'; const s3 = this._ml, w3 = Math.min(500, g.measureText(s3).width + 20), y3 = G.adminLabel ? 40 : 15; g.fillStyle = infect.myInf ? 'rgba(40,90,10,0.88)' : 'rgba(20,40,20,0.8)'; roundRect(g, 256 - w3 / 2, y3 - 13, w3, 26, 8); g.fill(); g.fillStyle = infect.myInf ? '#c8ff80' : '#e8ffd8'; g.fillText(s3, 256, y3,480); }
     if (G.adminLabel) { g.textAlign = 'center'; g.font = 'bold 18px "Trebuchet MS",sans-serif'; let s2 = G.adminLabel; while (s2.length > 4 && g.measureText(s2).width > 480) s2 = s2.slice(0, -2); const w2 = g.measureText(s2).width + 18; g.fillStyle = 'rgba(120,70,10,0.82)'; roundRect(g, 256 - w2 / 2, 2, w2, 24, 8); g.fill(); g.fillStyle = '#ffe9a8'; g.fillText(s2, 256, 15); }
     if (this.combo > 1) { g.textAlign = 'center'; g.font = 'bold 22px "Trebuchet MS",sans-serif'; g.fillStyle = '#ff9a40'; g.fillText('COMBO x' + this.combo, 256, G.adminLabel ? 40 : 14); }
+    const check=G.world?.echoes;
+    if(timing){
+      g.fillStyle='#231b47';roundRect(g,48,58,416,46,14);g.fill();
+      g.fillStyle='#786b9c';roundRect(g,62,74,388,14,7);g.fill();
+      g.fillStyle='#48ffb9';roundRect(g,62+388*(check.goal-check.margin),70,776*check.margin,22,6);g.fill();
+      g.fillStyle=check.delay>.4?'#ff706a':'#fff';roundRect(g,58+388*check.cursor,62,8,38,4);g.fill();
+    }
     this.htex.needsUpdate = true;
   }
 };

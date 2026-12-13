@@ -1,3 +1,4 @@
+import {consoleProps,createLights,machineTick,ready,syncStory} from './coop.js';
 import {numberedPads} from './festival.js';
 import * as T from 'three';
 import { S } from './state.js';
@@ -49,7 +50,8 @@ export function arena(w,r){
   Object.assign(r,{kind,guide,context,boss:r.level%5===0,combat:!!BOSS_NAMES[kind]});
   const [,sky,leaf,accent]=w.theme;
   w.heightFn=(x,z)=>Math.abs(x-center)<=10 && Math.abs(z)<=10?0:-12;
-  const prop=(shape,x,y,z,s,color)=>w.put('prim/'+shape,x,z,{s,tint:tint(color),abs:y});
+  const prop=(shape,x,y,z,s,c,opts)=>w.put('prim/'+shape,x,z,{s,tint:tint(c),abs:y,...opts});
+  consoleProps(prop);
   prop('cushion',center,-2.6,0,[20,2.5,20],sky);
   prop('box',center,-.18,0,[20,.18,20],0xf6d6b2);
   prop('hoop',center,.012,0,10,leaf);
@@ -78,8 +80,10 @@ export function startTrial(G,r){
   r.gems=add(new T.InstancedMesh(new T.OctahedronGeometry(.42),new T.MeshBasicMaterial(),6));
   r.gems.frustumCulled=false;
   if(r.kind==='order')r.numbers=numberedPads(add,slots);
-  if(S.d.echoes?.won){
-    r.won=true;r.gate.visible=true;r.gate.material.color.setHex(0x52ffb0);
+  createLights(r,add);
+  if(S.d.echoes?.won||r.teamWon){
+    S.d.echoes={level:r.level,mark:3,trial:true,won:true,repairs:r.repairs.slice()};S.touch();
+    r.won=true;r.gate.visible=ready(r);r.gate.material.color.setHex(0x52ffb0);
     r.gems.visible=false;if(r.numbers)r.numbers.visible=false;
     respawnTrial(G);return;
   }
@@ -151,7 +155,17 @@ function pulse(G,r,p,dt){
 export function trialTick(G,r,dt,complete){
   const p=G.player.pos;
   if(p.y<-2||Math.abs(p.x-center)>10||Math.abs(p.z)>10){respawnTrial(G);return;}
+  if(r.teamWon&&!r.won){
+    r.won=true;r.gems.visible=false;r.gate.material.color.setHex(0x52ffb0);
+    if(r.zone)r.zone.visible=false;
+    if(r.numbers)r.numbers.visible=false;
+    for(const m of r.mobs){m.state='dead';m.respawn=Infinity;m.mesh.visible=false;}
+    S.d.echoes.won=true;S.touch();
+    S.toast('Prova concluída em equipe!');
+  }
   if(r.won){
+    machineTick(G,r,dt);
+    if(!ready(r))return;
     G.modeLabel=r.level%30===0?'Sol voltou! Atravesse o arco.':'Prova vencida · Entre no arco verde';
     if(distance(p,center,-7.25)<1.32&&p.y<2)complete();
     return;
@@ -194,17 +208,18 @@ export function trialTick(G,r,dt,complete){
     }
   }
   if(r.won){
-    r.gate.visible=true;r.gate.material.color.setHex(0x52ffb0);r.gems.visible=false;
+    r.gate.visible=false;r.gate.material.color.setHex(0x52ffb0);r.gems.visible=false;
     if(r.zone)r.zone.visible=false;
     if(r.numbers)r.numbers.visible=false;
-    S.d.echoes.won=true;S.touch();
+    S.d.echoes.won=true;S.touch();r.syncIn=0;syncStory(r,0);
+    S.toast('Ligue as três máquinas. Acerte a faixa verde duas vezes.');
     const endings=[
-      'Floco ouviu a voz de Sol pela primeira vez.',
-      'Brasa fundiu a coroa na primeira metade do sino.',
-      'Pedrita acendeu as galerias sob a Vila.',
-      'Eco desligou a sirene. A voz vinha da Arena.',
-      'O espelho se abriu. Só faltava chamar Sol.',
-      'Mimi tocou o sino. Todos os mundos responderam.'
+      'Floco ouviu a voz de Sol.',
+      'Brasa fundiu a coroa no sino.',
+      'Pedrita iluminou as galerias.',
+      'A voz vinha da Arena.',
+      'O espelho se abriu.',
+      'Todos os mundos responderam.'
     ];
     if(r.boss)emit('banner',endings[(r.level/5-1)%6],4);
     play('win',.45);G.fx.burst(center,1,-7,0x54ffbf,20,3,1);

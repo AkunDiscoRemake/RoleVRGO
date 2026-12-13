@@ -26,6 +26,7 @@ export const S = {
       d.ach=Array.from(owned);d.awardsV1=1;this.touch();
     }
     this.d = d; this.rollDaily(); this.hp = this.maxHp();
+    if(d.stats.moonJump>=5 && !d.ach.includes('astro'))this.checkAch();
   },
   held() { return HELD.find((h) => h.id === this.d.hand) || HELD[0]; },
   setHand(id) { const h = HELD.find((x) => x.id === id); if (!h) return 'Item inválido'; if (this.d.held.indexOf(id) < 0) { const pr = this.buyPrice(h.price); if (this.d.coins < pr) return 'Faltam ' + (pr - this.d.coins) + ' moedas'; this.d.coins -= pr; this.d.held.push(id); play('coin', 0.7); emit('coins'); } this.d.hand = id; this.toast(id === 'none' ? 'Patas livres' : 'Na pata: ' + h.n + ' (' + h.d + ')', '#6fd26f'); play('pickup', 0.7); this.touch(); emit('meta'); return ''; },

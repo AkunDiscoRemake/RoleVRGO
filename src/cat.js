@@ -1,3 +1,4 @@
+import { astronaut } from './astronaut.js';
 import { rewardFor, adorn } from './rewards.js';
 import { addFisher, fisherAtlas } from './fisher.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -228,7 +229,9 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if (award?.kind==='fisher' && addFisher(b,extra?.tracked)) {
+  if(award?.kind==='astronaut'){
+    astronaut(b,NECK,extra?.tracked);
+  } else if (award?.kind==='fisher' && addFisher(b,extra?.tracked)) {
     // O modelo completo já inclui o figurino.
   } else if (b.classic) {
     buildClassicBody(b, look, angel, NECK, { pt, LZ, fur, dark, f2, pink, eye, black, legC, pawC });

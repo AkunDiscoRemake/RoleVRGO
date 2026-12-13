@@ -1,3 +1,4 @@
+import { initSync,syncStory,pressMachine } from './coop.js';
 import {arena,startTrial,trialTick} from './story.js';
 import * as THREE from 'three';
 import { MAPS, MAP_ORDER, MAP_ICONS, PORTAL_COLORS } from './maps.js';
@@ -126,6 +127,7 @@ function build(w,E){
 
 function after(G,add){
   const r=G.world.echoes;
+  initSync(r);
   G.sky.theme=G.world.theme;
   r.marks=r.islands.filter(p=>p.mark);
   r.next=Math.min(3,Math.max(0,S.d.echoes?.mark|0));
@@ -162,7 +164,7 @@ function restore(G,r){
 function tick(dt,G){
   const r=G.world.echoes, p=G.player.pos;
   if(G.pending)return;
-  r.time+=dt;r.message-=dt;
+  r.time+=dt;r.message-=dt;syncStory(r,dt);
   if(r.trial){
     trialTick(G,r,dt,()=>{
       const finale=r.level%book.length===0;
@@ -206,7 +208,7 @@ function tick(dt,G){
 }
 
 MAPS.echoes={name:'Trilha dos Ecos',size:104,spawn:[0,27,0],surface:'grass',grav:.82,noWx:true,
-  sky:[0xffddad,0xff89bb,0x49258a],build,after,tick,amb(){return {wind:.14};}};
+  sky:[0xffddad,0xff89bb,0x49258a],build,after,tick,press:pressMachine,amb(){return {wind:.14};}};
 MAP_ORDER.push('echoes');
 MAP_ICONS.echoes='🌠';
 PORTAL_COLORS.echoes=0xffb458;
