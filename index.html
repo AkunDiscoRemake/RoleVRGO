@@ -82,7 +82,7 @@
 <div id="lobby" class="booting"><div class="card">
   <h1 class="lobby-logo"><img src="assets/rolevrgo-logo.jpg" alt="RoleVRGO" width="1280" height="1278"><span aria-hidden="true">Role<span>VR</span>GO</span></h1>
   <div class="sub">Mundo multiplayer VR de gatos — Gorilla Locomotion, luta, mineração e roleplay. Feito para Oculus Go e Meta Quest.</div>
-  <p class="lobby-feature">✨ Festival dos Bigodes · Abra Mapa → Festival para jogar e ganhar skins.</p>
+  <p class="lobby-feature">🌠 Mapa → Ecos · 30 capítulos, seis chefes e o segredo do sino da Vila.</p>
   <label for="name">Nome do seu gato</label>
   <input id="name" maxlength="16" autocomplete="off">
   <div id="admRow" style="display:none"><label for="admPw">Senha de admin</label><input id="admPw" type="password" autocomplete="current-password"><div id="admMsg" style="font-size:13px;color:#ffd76a;margin-top:4px">Nome reservado: digite a senha de admin (só na primeira vez neste aparelho).</div><button class="mini" id="admUnlock" type="button">Ativar admin</button></div>
@@ -129,6 +129,6 @@ if (!Promise.allSettled) Promise.allSettled = function (ps) { return Promise.all
 if (!self.queueMicrotask) self.queueMicrotask = function (f) { Promise.resolve().then(f); };
 if (!String.prototype.padStart) String.prototype.padStart = function (n, c) { var s = String(this); c = c || ' '; while (s.length < n) s = c + s; return s; };
 </script>
-<script src="dist/game.js?v=festival-1" onerror="document.getElementById('status').textContent='Não foi possível baixar o jogo. Recarregue a página.';document.getElementById('vr').textContent='VR indisponível';"></script>
+<script src="dist/game.js?v=campaign-1" onerror="document.getElementById('status').textContent='Não foi possível baixar o jogo. Recarregue a página.';document.getElementById('vr').textContent='VR indisponível';"></script>
 </body>
 </html>

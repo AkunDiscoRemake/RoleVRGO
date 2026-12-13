@@ -127,6 +127,9 @@ export const ACHIEVEMENTS = [
   { id:'fest0', n:'Raio da Praça', d:'Complete o Rali das luzes', s:'fest0', v:1, c:45 },
   { id:'fest1', n:'Ouvido de Ouro', d:'Repita a música de Mimi', s:'fest1', v:1, c:45 },
   { id:'fest2', n:'Prisma Vivo', d:'Vença a Caça às cores', s:'fest2', v:1, c:45 },
+  { id:'echoTrial', n:'Aprendiz dos Ecos', d:'Conclua uma prova da história', s:'echoTrial', v:1, c:30 },
+  { id:'echoBoss', n:'Faroleiro', d:'Vença uma prova de chefe', s:'echoBoss', v:1, c:75 },
+  { id:'echoFinal', n:'Voz de Sol', d:'Conclua O último nome', s:'echoFinal', v:1, c:200 },
   { id:'trio', n:'Estrela da Vila', d:'Vença os três jogos no mesmo dia UTC', s:'festTrio', v:1, c:100 },
   { id: 'fr1', n: 'Amigos', d: 'Adicione 1 amigo', s: 'friends', v: 1, c: 50 }
 ];

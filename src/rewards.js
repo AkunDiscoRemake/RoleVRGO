@@ -3,6 +3,7 @@ import { ACHIEVEMENTS } from './data.js';
 
 // Pelagem, detalhes, chapéu, roupa e adereço tridimensional de cada conquista.
 const designs = {
+  echoTrial:'627acf ffe497 0 4 crystal',echoBoss:'21316b 80ffe3 8 0 cape',echoFinal:'ffab46 fff7c8 9 0 wing',
   fest0:'f96f42 ffef74 0 7 bolts', fest1:'594593 ffdd89 1 0 keys',
   fest2:'3f94a9 9bffcc 3 0 crystal', trio:'df549b ffe49a 2 6 wing',
   fl1:'ffad75 fff5ca 0 4 wing', fl2:'514767 cda583 0 2 pack',

@@ -4,6 +4,7 @@ import { S } from './state.js';
 import { net, PUBLIC_MAP_ROOM } from './net.js';
 import { perf } from './perf.js';
 import { games, dayKey, openFestival, cancelFestival } from './festival.js';
+import { chapter } from './story.js';
 import { book } from './echoes.js';
 import { rewards } from './rewards.js';
 import { themes } from './palette.js';
@@ -446,18 +447,21 @@ export const ui = {
       const read=i+1<level||mark>j;
       this.text(40,228+j*52,read?'★   '+page[j+2]:'☆   Encontre a estrela '+(j+1),{fs:22,c:read?'#fff':'#bab3dd'});
     }
+    const [,speaker,context]=chapter(i);
+    this.wrap(38,363,speaker+' · '+context,686,20,{fs:16,c:'#a4f3db'});
     this.btn(34,422,218,50,'Voltar ao Festival',()=>{this.page='festival';this.scroll=0;});
   },
   p_memories() {
     const r=G.world?.echoes;
     if(!r){this.page='map';return;}
     this.text(38,103,'Fase '+r.level+'  ·  '+r.page[0],{fs:29,c:'#ffdd94'});
-    this.text(38,150,'Colete as três estrelas em ordem e atravesse o arco.',{fs:19});
+    this.text(38,150,r.trial?'Vença a prova e atravesse o arco verde.':'Colete as três estrelas e entre na prova.',{fs:19});
     for(let i=0;i<3;i++){
       const found=i<r.next;
       this.text(45,211+i*54,found?'★  '+r.page[i+2]:'☆  Memória '+(i+1),{fs:22,c:found?'#ffdb88':'#bbb3dc'});
     }
-    this.text(38,382,'Cada estrela também é um ponto de retorno.',{fs:18});
+    this.wrap(38,356,r.guide+' · '+r.context,684,20,{fs:16,c:'#a4f3db'});
+    this.btn(270,420,203,54,'Diário',()=>{this.page='journal';this.scroll=(r.level-1)%book.length;});
     this.btn(38,420,210,54,'Voltar ao mapa',()=>{this.page='map';});
   },
   p_map() {

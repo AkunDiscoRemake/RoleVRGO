@@ -43,22 +43,7 @@ export function setupFestival(G,add){
     const m=add(new T.InstancedMesh(geo,new T.MeshBasicMaterial(),6));
     m.visible=false;m.frustumCulled=false;return m;
   };
-  // Um atlas e uma malha para os seis números, sem objetos de texto por quadro.
-  const sheet=document.createElement('canvas');sheet.width=768;sheet.height=128;
-  const ctx=sheet.getContext('2d'),pos=[],uv=[],indices=[];
-  ctx.font='bold 86px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  pads.forEach(([x,z],i)=>{
-    ctx.fillStyle='#35214f';ctx.beginPath();ctx.arc(64+i*128,64,56,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#fff';ctx.fillText(String(i+1),64+i*128,68);
-    for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-      pos.push(x+(u-.5)*.9,1.1+v*.9,z);uv.push((i+u)/6,v);
-    }
-    for(const j of [0,1,2,2,3,0])indices.push(i*4+j);
-  });
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);
-  const labels=add(new T.Mesh(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(sheet),alphaTest:.45,side:T.DoubleSide})));
+  const labels=numberedPads(add,pads);
   labels.visible=false;
   G.festival={labels,id:-1,discs:inst(new T.CylinderGeometry(.91,1,.07,20)),
     stars:inst(new T.OctahedronGeometry(.24)),pose:new T.Object3D(),color:new T.Color()};
@@ -128,4 +113,24 @@ export function festivalTick(G,dt){
     stars.setMatrixAt(i,pose.matrix);stars.setColorAt(i,color);
   }
   for(const mesh of [discs,stars])mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+}
+
+export function numberedPads(add,pads){
+  // Um atlas e uma malha para os seis números, sem objetos de texto por quadro.
+  const sheet=document.createElement('canvas');sheet.width=768;sheet.height=128;
+  const ctx=sheet.getContext('2d'),pos=[],uv=[],indices=[];
+  ctx.font='bold 86px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  pads.forEach(([x,z],i)=>{
+    ctx.fillStyle='#35214f';ctx.beginPath();ctx.arc(64+i*128,64,56,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillText(String(i+1),64+i*128,68);
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+      pos.push(x+(u-.5)*.9,1.1+v*.9,z);uv.push((i+u)/6,v);
+    }
+    for(const j of [0,1,2,2,3,0])indices.push(i*4+j);
+  });
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);
+  const labels=add(new T.Mesh(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(sheet),alphaTest:.45,side:T.DoubleSide})));
+  return labels;
 }

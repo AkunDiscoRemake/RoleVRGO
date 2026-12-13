@@ -1,3 +1,4 @@
+import {arena,startTrial,trialTick} from './story.js';
 import * as THREE from 'three';
 import { MAPS, MAP_ORDER, MAP_ICONS, PORTAL_COLORS } from './maps.js';
 import { themes } from './palette.js';
@@ -24,7 +25,19 @@ export const book = [
   ['Pedra que canta','mine','Sob a praça havia uma galeria.','Brasa encostou na primeira pedra.','O som fez as outras brilharem.'],
   ['A volta de Sol','track','Sol correu de pedra em pedra.','Mimi marcou o tempo na areia.','O último passo abriu uma porta.'],
   ['O relógio da Lua','moon','Do outro lado, a Lua girava.','Uma volta fez o dia recomeçar.','Mimi escreveu o convite de ontem.'],
-  ['Seis luzes','village','Os seis discos tomaram a praça.','Sol tocou. A Vila inteira dançou.','Nascia o Festival dos Bigodes.']
+  ['Seis luzes','village','Os seis discos tomaram a praça.','Sol tocou. A Vila inteira dançou.','Nascia o Festival dos Bigodes.'],
+  ['A chuva ao contrário','aero','Aqua viu a chuva subir do lago.','Uma pérola continha outra Vila.','Nela, Sol ainda estava sozinho.'],
+  ['A sirene','nuke','A sirene copiava a voz de Sol.','O alarme espalhava a infecção.','Eco ouviu um pedido de socorro.'],
+  ['O sinal de retirada','training','O Sensei abriu o velho caderno.','A última lição estava rasgada.','Uma garra marcava a página.'],
+  ['O juramento','arena','Garra guardou a folha por anos.','Prometemos fechar os portais.','Algo nos seguia pelos espelhos.'],
+  ['O leito do rio','golf','Dona Lã mostrou o rio enterrado.','Cada curva era um portal antigo.','O último levava à largada.'],
+  ['As sete faixas','gp','As pistas eram fios de luz.','Um deles não tinha reflexo.','Sol seguiu a faixa sem cor.'],
+  ['O espelho do Conde','dark','Corvina abriu a torre proibida.','O Conde guardava nomes em vidro.','Um deles era o de Sol.'],
+  ['Uma casa para Sol','village','As oficinas doaram madeira.','Mimi pregou um nome na porta.','O reflexo achou o caminho de casa.'],
+  ['Duas metades','mine','Brasa reconheceu a rachadura.','O sino partiu ao fechar a torre.','Uma metade chamava. A outra ouvia.'],
+  ['Mundos de papel','sky','Os gatos desenharam novos mapas.','O Studio deu forma aos desenhos.','Cada mundo ganhou seu próprio fio.'],
+  ['A tecla em silêncio','moon','No nível cem, asas se abriram.','O Gato-Anjo tocou o teclado.','A tecla muda tinha o som de Sol.'],
+  ['O último nome','castle','O Lorde temia perder seu povo.','Prendeu os nomes e calou o sino.','Sol escolheu abrir os caminhos.']
 ];
 const tint = n => [(n>>16)/255,(n>>8&255)/255,(n&255)/255];
 
@@ -55,7 +68,7 @@ function build(w,E){
   this.sky=[palette[0],accent,sky];
   this.noClouds=biome==='dark'||biome==='neon';
   const random=rng(hashStr('garden/'+level));
-  w.heightFn=()=>-12;
+  arena(w,run);
   const put=(shape,x,y,z,s,c,extra)=>w.put('prim/'+shape,x,z,{abs:y,s,tint:tint(c),...extra});
   E.portal('village',-2.55,28.7);
   E.portals[0].floor=0;
@@ -103,7 +116,7 @@ function build(w,E){
     }
   }
   const end=run.islands[run.islands.length-1];
-  E.sign('Próxima página',end.x,end.y+3.5,end.z);
+  E.sign(run.boss?'Chefe do capítulo':'Prova do capítulo',end.x,end.y+3.5,end.z);
   for(const side of [-1,1]){
     put('cushion',end.x+side*1.56,end.y,end.z,[.56,2.84,.58],accent);
     put('cone',end.x+side*1.56,end.y+2.82,end.z,[.92,1,.92],leaf);
@@ -130,8 +143,15 @@ function after(G,add){
   const last=r.islands[r.islands.length-1];
   r.gate=add(new THREE.Mesh(new THREE.TorusGeometry(1.13,.1,6,32),new THREE.MeshBasicMaterial({color:0xc480b7})));
   r.gate.position.set(last.x,last.y+1.3,last.z);
-  if(r.next) restore(G,r);
+  if(S.d.echoes?.trial && r.next===3)startTrial(G,r);
+  else if(r.next) restore(G,r);
   r.message=4;
+  r.lines=[];
+  for(const word of (r.guide+' · '+r.context).split(' ')){
+    const i=r.lines.length-1;
+    if(i<0||r.lines[i].length+word.length>38)r.lines.push(word);
+    else r.lines[i]+=' '+word;
+  }
 }
 
 function restore(G,r){
@@ -143,6 +163,19 @@ function tick(dt,G){
   const r=G.world.echoes, p=G.player.pos;
   if(G.pending)return;
   r.time+=dt;r.message-=dt;
+  if(r.trial){
+    trialTick(G,r,dt,()=>{
+      const finale=r.level%book.length===0;
+      const coins=finale?150:r.boss?45:12,xp=finale?300:r.boss?90:30;
+      S.d.echoes={level:r.level+1,mark:0};S.touch();
+      S.stat('echoTrial');if(r.boss)S.stat('echoBoss');if(finale)S.stat('echoFinal');
+      S.addXp(xp);S.addCoins(coins);
+      emit('banner',(finale?'Fim do ciclo':r.boss?'Chefe vencido':'Prova concluída')+' · +'+xp+' XP · +'+coins+' moedas',3);
+      if(finale)S.toast('O sino voltou a tocar. Agora cada mundo pode responder.','#ffdf93');
+      play('win',.55);G.pending='echoes';G.fade=.001;
+    });
+    return;
+  }
   // Orientação inicial fora da área de salto, inclusive no visor VR.
   if(p.y< -5){restore(G,r);play('pickup',.23);return;}
   const near=q=>Math.hypot(p.x-q.x,p.z-q.z)<1.24 && p.y>=q.y-.18 && p.y<q.y+1.85;
@@ -164,13 +197,11 @@ function tick(dt,G){
   if(r.next===3){
     r.gate.material.color.setHex(0x6fffd9);
     if(near(r.islands[r.islands.length-1])){
-      S.d.echoes={level:r.level+1,mark:0};S.touch();
-      S.addXp(20); S.addCoins(8);
-      emit('banner','Página completa! +20 XP · +8 moedas',2);
-      play('win',.55);G.pending='echoes';G.fade=.001;return;
+      startTrial(G,r);return;
     }
   }
-  G.modeLabel=r.message>0 ? (r.next?r.page[1+r.next]:'Pule e siga as estrelas douradas') :
+  G.modeLabel=!r.next && r.time<r.lines.length*3.2 ? r.lines[Math.floor(r.time/3.2)] :
+    r.message>0 ? (r.next?r.page[1+r.next]:'Pule e siga as estrelas douradas') :
     'Fase '+r.level+' · '+r.page[0]+' · '+(r.next===3?'Entre no arco':r.next+'/3 ecos');
 }
 

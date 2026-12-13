@@ -1,3 +1,4 @@
+import { respawnTrial } from './story.js';
 import { setupFestival,festivalTick } from './festival.js';
 import { rewardFor } from './rewards.js';
 import { themes } from './palette.js';
@@ -436,7 +437,7 @@ export const G = {
     // fade / troca de mapa
     if (this.fade > 0) {
       this.fadeMesh.visible = true;
-      if (this.pending) { this.fade = Math.min(1, this.fade + dt * 3); if (this.fade >= 1) { if (this.pending === '__respawn') { if ((this.koT -= dt) <= 0) { const sp = this.def.spawn; P.teleport(sp[0], w.floorAt(sp[0], 50, sp[1]) + 0.1, sp[1], sp[2]); S.hp = S.maxHp(); P.frozen = false; this.pending = null; emit('hp'); } } else { const id = this.pending; this.pending = null; this.loadMap(id); } } }
+      if (this.pending) { this.fade = Math.min(1, this.fade + dt * 3); if (this.fade >= 1) { if (this.pending === '__respawn') { if ((this.koT -= dt) <= 0) { const sp = this.def.spawn; if(w.echoes?.trial)respawnTrial(this);else P.teleport(sp[0], w.floorAt(sp[0], 50, sp[1]) + 0.1, sp[1], sp[2]); S.hp = S.maxHp(); P.frozen = false; this.pending = null; emit('hp'); } } else { const id = this.pending; this.pending = null; this.loadMap(id); } } }
       else { this.fade -= dt * 2; if (this.fade <= 0) { this.fade = 0; this.fadeMesh.visible = false; } }
       this.fadeMesh.material.opacity = clamp(this.fade, 0, 1);
       if (!this.world) return;
@@ -532,6 +533,18 @@ export const G = {
     { const want = this.myEmote || (mounts.cur() ? 3 : 0); if (av.emote !== want) { av.emote = want; av.emoteT = 1; } } av.update(dt, false); // montado: pose sentada
   },
   // ---------- inimigos: perseguem, avisam o golpe (incham e ficam vermelhos) e atacam; dá para bloquear e esquivar ----------
+  storyHit(e,damage){
+    if(!e.story||e.state==='dead')return;
+    e.hp-=damage;e.flash=.23;
+    this.fx.text(e.x,e.y+2,e.z,'−'+damage,'#ffd367');
+    if(e.hp<=0)this._defeatEnemy(e);
+  },
+  _defeatEnemy(e){
+    if(e.state==='dead')return;
+    const def=e.def,t=this.time;
+    e.state = 'dead'; e.respawn = e.temp ? Infinity : t + (e.boss ? 300 : 40); if (e.boss) { S.stat('boss'); S.addItem(BOSS_DROPS[Math.floor(Math.random() * BOSS_DROPS.length)], 1); play('win', 0.7); } setInst(e.mesh, e.i, 0, -999, 0, 0, 0); const c = def.coins[0] + Math.floor(Math.random() * (def.coins[1] - def.coins[0] + 1)); S.addCoins(c); S.addXp(def.xp); S.stat('kill', e.type); if (Math.random() < def.drop[1]) S.addItem(def.drop[0], 1); S.toast('☠ ' + def.n + ' derrotado: +' + c + ' moedas', '#ffd76a'); play('mine_break', 0.5); this.fx.burst(e.x, e.y + 0.8, e.z, 0xd0d0ff, 26, 4.5);
+    e.mesh.instanceMatrix.needsUpdate=true;
+  },
   _enemies(dt) {
     const P = this.player, w = this.world, t = this.time, px = P.pos.x, pz = P.pos.z;
     for (const e of this.enemies) {
@@ -550,13 +563,14 @@ export const G = {
       else if (e.state === 'home') { const ex = e.hx - e.x, ez = e.hz - e.z, ed = Math.hypot(ex, ez); e.hp = Math.min(def.hp, e.hp + 20 * dt); if (ed < 1) e.state = 'idle'; else { mv = def.sp; mx = ex / ed; mz = ez / ed; } if (d < 7 && alive && ed < 18) e.state = 'chase'; }
       // movimento (não entra na água) + empurrão ao levar golpe
       let nx = e.x + (mx * mv + e.kx) * dt, nz = e.z + (mz * mv + e.kz) * dt; e.kx *= Math.max(0, 1 - dt * 6); e.kz *= Math.max(0, 1 - dt * 6);
+      if(e.story){nx=clamp(nx,27.4,44.6);nz=clamp(nz,-8.6,8.6);}
       if (Math.abs(nx) < w.half - 3 && Math.abs(nz) < w.half - 3 && (mx || mz || e.kx || e.kz)) { _v.set(nx, w.heightAt(nx, nz) + 0.75 * e.rg, nz); if (w.collide(_v, 0.32 * e.rg, null)) { nx = _v.x; nz = _v.z; e.kx = e.kz = 0; } } // não atravessa paredes: desliza
       if (Math.abs(nx) < w.half - 3 && Math.abs(nz) < w.half - 3) { const nh = w.heightAt(nx, nz); if (nh > w.waterY + 0.05 && nh - e.y < 1.2) { e.x = nx; e.z = nz; e.y = nh; } else { e.t = 0; } }
       if (mx || mz) e.ry += angDiff(e.ry, Math.atan2(mx, mz)) * Math.min(1, dt * 9);
       if (mv > 0) e.ph += dt * (6 + mv * 3);
       // golpes do jogador
       if (d < 2.6 * e.rg) this._handHits(e.x, e.y + (def.fly ? 1.0 : 0.75) * e.rg, e.z, 0.55 * e.rg, 1.5, (h) => { if (t - (e.last || 0) < 0.25) return; e.last = t; const dmg = this._damage(h), l = Math.hypot(h.vel.x, h.vel.z) || 1; e.hp -= dmg; e.flash = 0.25; e.kx = h.vel.x / l * 5; e.kz = h.vel.z / l * 5; if (e.state !== 'windup' && e.state !== 'strike' && dmg >= 14) { e.state = 'hurt'; e.st = 0.2; } else if (e.state === 'idle' || e.state === 'home') { e.state = 'chase'; e.st = 0.3; } play(dmg > 14 ? 'punch_heavy' : 'punch', 0.9); P.pulse(1, 40); this.fx.text(e.x, e.y + 2, e.z, '-' + dmg, '#ffd040'); this.fx.burst(e.x, e.y + 0.9, e.z, 0xffb040, 8, 3); S.stat('hit'); this._combo();
-        if (e.hp <= 0) { e.state = 'dead'; e.respawn = e.temp ? Infinity : t + (e.boss ? 300 : 40); if (e.boss) { S.stat('boss'); S.addItem(BOSS_DROPS[Math.floor(Math.random() * BOSS_DROPS.length)], 1); play('win', 0.7); } setInst(e.mesh, e.i, 0, -999, 0, 0, 0); const c = def.coins[0] + Math.floor(Math.random() * (def.coins[1] - def.coins[0] + 1)); S.addCoins(c); S.addXp(def.xp); S.stat('kill', e.type); if (Math.random() < def.drop[1]) S.addItem(def.drop[0], 1); S.toast('☠ ' + def.n + ' derrotado: +' + c + ' moedas', '#ffd76a'); play('mine_break', 0.5); this.fx.burst(e.x, e.y + 0.8, e.z, 0xd0d0ff, 26, 4.5); } });
+        if(e.hp<=0)this._defeatEnemy(e); });
       if (e.state === 'dead') continue;
       // animação procedural: pulinhos ao andar, flutuar (fantasma), inclinar, inchar no aviso
       const hop = def.fly ? 0.35 + Math.sin(t * 2.2 + e.i) * 0.14 : mv > 0 ? Math.abs(Math.sin(e.ph)) * 0.2 : Math.sin(t * 2 + e.i) * 0.015 + 0.015;
