@@ -3,6 +3,10 @@ import { G } from './game.js';
 import { S } from './state.js';
 import { net, PUBLIC_MAP_ROOM } from './net.js';
 import { perf } from './perf.js';
+import { games, dayKey, openFestival, cancelFestival } from './festival.js';
+import { book } from './echoes.js';
+import { rewards } from './rewards.js';
+import { themes } from './palette.js';
 import { MAPS, MAP_ORDER, MAP_ICONS } from './maps.js';
 import { ITEMS, RARITY, QUESTS, ACHIEVEMENTS, PROFS, SHOPS, PICKS, GLOVES, RODS, QUICK_CHAT, EVENTS, currentEvent, eventInBlock, HELD, PROPS, RECIPES, ACCS, PERKS, ALBUM } from './data.js';
 import { music } from './music.js';
@@ -51,12 +55,12 @@ export const ui = {
     this.bc = document.createElement('canvas'); this.bc.width = 768; this.bc.height = 96; this.btex = new THREE.CanvasTexture(this.bc); this.btex.minFilter = THREE.LinearFilter; this.btex.generateMipmaps = false;
     this.banner = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.15), new THREE.MeshBasicMaterial({ map: this.btex, transparent: true, fog: false, depthTest: false, depthWrite: false })); this.banner.renderOrder = 16; this.banner.position.set(0, 0.3, -1.2); this.banner.visible = false; camera.add(this.banner); this.bannerT = 0;
     on('banner', (txt, secs) => { const g = this.bc.getContext('2d'); g.clearRect(0, 0, 768, 96); const grd = g.createLinearGradient(0, 0, 768, 0); grd.addColorStop(0, 'rgba(120,70,10,0.0)'); grd.addColorStop(0.12, 'rgba(120,70,10,0.9)'); grd.addColorStop(0.88, 'rgba(120,70,10,0.9)'); grd.addColorStop(1, 'rgba(120,70,10,0.0)'); g.fillStyle = grd; g.fillRect(0, 10, 768, 76);
-      g.strokeStyle = '#ffd76a'; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 12); g.lineTo(708, 12); g.moveTo(60, 84); g.lineTo(708, 84); g.stroke(); g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; let t = String(txt); while (t.length > 4 && g.measureText(t).width > 680) t = t.slice(0, -2); if (t !== String(txt)) t += '…'; g.fillStyle = '#fff6d0'; g.fillText(t, 384, 49); this.btex.needsUpdate = true; this.banner.visible = true; this.bannerT = secs || 5; });
+      g.strokeStyle = '#ffd76a'; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 12); g.lineTo(708, 12); g.moveTo(60, 84); g.lineTo(708, 84); g.stroke(); g.font = 'bold 34px "Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; let t = String(txt); while (t.length > 4 && g.measureText(t).width > 680) t = t.slice(0, -2); if (t !== String(txt)) t += '…'; g.fillStyle = '#fff6d0'; g.fillText(t, 384, 49); this.btex.needsUpdate = true; this.banner.visible = true; this.bannerT = secs || 5; });
     // chat na visão: últimas mensagens aparecem por alguns segundos (no VR não há outra forma de ver o chat sem abrir o menu)
     this.cc = document.createElement('canvas'); this.cc.width = 512; this.cc.height = 112; this.ctex = new THREE.CanvasTexture(this.cc); this.ctex.minFilter = THREE.LinearFilter; this.ctex.generateMipmaps = false;
     this.chatPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.11), new THREE.MeshBasicMaterial({ map: this.ctex, transparent: true, fog: false, depthTest: false, depthWrite: false })); this.chatPlane.renderOrder = 15; this.chatPlane.position.set(-0.43, -0.24, -1.1); this.chatPlane.rotation.set(-0.15, 0.32, 0, 'YXZ'); this.chatPlane.visible = false; camera.add(this.chatPlane); this.chatT = 0;
     on('chat', () => { const log = G.chatLog.slice(-3), g = this.cc.getContext('2d'); g.clearRect(0, 0, 512, 112); if (!log.length) return; g.fillStyle = 'rgba(14,12,30,0.62)'; roundRect(g, 0, 0, 512, 112, 14); g.fill(); g.textBaseline = 'middle';
-      log.forEach((m, i) => { const y = 112 - (log.length - i) * 34 + 14; g.font = 'bold 20px sans-serif'; let w = String(m.who); if (w.length > 14) w = w.slice(0, 13) + '…'; g.fillStyle = '#ffd76a'; g.fillText(w + ':', 12, y); const wx = 12 + g.measureText(w + ': ').width; g.font = '20px sans-serif'; g.fillStyle = '#fff'; let t = String(m.text); while (t.length > 2 && g.measureText(t).width > 500 - wx) t = t.slice(0, -2); if (t !== String(m.text)) t += '…'; g.fillText(t, wx, y); });
+      log.forEach((m, i) => { const y = 112 - (log.length - i) * 34 + 14; g.font = 'bold 20px "Trebuchet MS",sans-serif'; let w = String(m.who); if (w.length > 14) w = w.slice(0, 13) + '…'; g.fillStyle = '#ffd76a'; g.fillText(w + ':', 12, y); const wx = 12 + g.measureText(w + ': ').width; g.font = '20px "Trebuchet MS",sans-serif'; g.fillStyle = '#fff'; let t = String(m.text); while (t.length > 2 && g.measureText(t).width > 500 - wx) t = t.slice(0, -2); if (t !== String(m.text)) t += '…'; g.fillText(t, wx, y); });
       this.ctex.needsUpdate = true; this.chatPlane.visible = true; this.chatT = 9; });
     // mira (desktop)
     this.cross = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.007, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, fog: false, depthTest: false })); this.cross.position.z = -0.6; this.cross.renderOrder = 30; camera.add(this.cross);
@@ -93,7 +97,7 @@ export const ui = {
   qhead(title, root) { this.text(384, 34, title, { a: 'center', fs: 22, c: '#ffd76a' }); if (!root) this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_root'; this.scroll = 0; this.msg = ''; }, { bg: '#33355a' }); this.btn(474, 14, 70, 38, '✕', () => this.hide(), { bg: '#b04050' }); },
   qpager(n, per) { const pages = Math.max(1, Math.ceil(n / per)); this.scroll = clamp(this.scroll, 0, pages - 1); if (pages > 1) { this.btn(224, 462, 90, 40, '▲', () => { this.scroll--; }, { off: this.scroll <= 0, bg: '#33355a' }); this.text(384, 482, (this.scroll + 1) + '/' + pages, { a: 'center' }); this.btn(454, 462, 90, 40, '▼', () => { this.scroll++; }, { off: this.scroll >= pages - 1, bg: '#33355a' }); } return this.scroll * per; },
   p_q_root() {
-    this.qhead('Menu rápido', true); const h = S.held(), P = this.player, pet = PETS.find((x) => x.id === S.d.pet) || PETS[0], R = (i, label, cb, o) => this.btn(224, 56 + i * 30, 320, 27, label, cb, Object.assign({ bg: '#4a5cc8', fs: 14 }, o || {}));
+    this.qhead('Menu rápido', true); const h = S.held(), P = this.player, pet = PETS.find((x) => x.id === S.d.pet) || PETS[0], R = (i, label, cb, o) => this.btn(224, 56 + i * 30, 320, 27, label, cb, Object.assign({ bg: '#604abd', fs: 14 }, o || {}));
     [['💬 Chat', 'q_chat'], ['🎙 Voz: ' + (voice.mic ? 'microfone ligado' : voice.on ? 'só ouvindo' : 'desligada'), 'q_voice'], [S.d.angel && S.d.angel.got ? '😇 Avatar e Gato-Anjo' : '🐱 Avatar', S.d.angel && S.d.angel.got ? 'q_angel' : 'q_avatar'], ['🏠 Casa' + (home.mine() && home.editing ? ' (decorando)' : ''), 'q_home'], ['🗡 Itens na pata: ' + h.n, 'q_items'], ['🐾 Bichinho e montaria' + (mounts.cur() ? ': 🐎 ' + mounts.cur().n : ''), 'q_pets'], ['🔨 Fabricar itens', 'q_craft'], [infect.active ? '☢ Infecção: trocar modo' : gp.active ? '🏁 Corrida: modos' : '📦 Colocar objetos', infect.active ? 'q_nuke' : gp.active ? 'q_gp' : 'q_spawn'], ['😺 Emotes', 'q_emotes'], ['🗺 Viajar', 'q_travel'], ['💼 Trabalho: ' + jobs.cur().i + ' ' + (S.d.job ? jobs.cur().n : 'escolher') + ' · 🍖 comida', 'q_job']].forEach((r, i) => R(i, r[0], () => { this.page = r[1]; this.scroll = 0; }));
     R(11, '📷 Câmera: ' + ['1ª pessoa', '2ª pessoa (de frente)', '3ª pessoa (por trás)'][P.viewMode - 1], () => P.cycleView(), { bg: '#33355a' });
     R(12, '📸 Tirar foto', () => { this.hide(); setTimeout(() => self.RVphoto && self.RVphoto(), 120); }, { bg: '#33355a', off: G.renderer.xr.isPresenting });
@@ -114,7 +118,7 @@ export const ui = {
     const micLabel = voice.request ? '🎙 Aguardando permissão' : voice.mic ? '🎙 Microfone: LIGADO' : '🎙 Microfone: desligado';
     this.qrow(0, micLabel, voice.request ? 'Toque para cancelar' : voice.mic ? 'Toque para desligar o microfone' : 'Toque para falar com quem está perto', () => { voice.setMic(!voice.mic && !voice.request).then((m) => { if (m) S.toast(m, '#ff9a8a'); }); }, { sel: voice.mic, bg: '#3a9a5a' });
     if (voice.mic) { const g = this.g, lv = Math.min(1, voice.level * 4); g.fillStyle = 'rgba(0,0,0,0.4)'; roundRect(g, 234, 121, 300, 6, 3); g.fill(); g.fillStyle = lv > 0.25 ? '#6fd26f' : '#8a88a0'; roundRect(g, 234, 121, Math.max(6, 300 * lv), 6, 3); g.fill(); this.dirty = true; }
-    this.qrow(1, voice.on ? '🔊 Ouvir vozes: ligado' : '🔇 Ouvir vozes: desligado', 'Desligar também fecha o seu microfone', () => voice.setOn(!voice.on), { sel: voice.on, bg: '#4a5cc8' });
+    this.qrow(1, voice.on ? '🔊 Ouvir vozes: ligado' : '🔇 Ouvir vozes: desligado', 'Desligar também fecha o seu microfone', () => voice.setOn(!voice.on), { sel: voice.on, bg: '#604abd' });
     this.qrow(2, '👥 Com quem: ' + ['Todos', 'Só amigos e grupo'][voice.who], 'Toque para trocar', () => voice.setWho(voice.who ? 0 : 1), { bg: '#33355a' });
     const compact = this.page === 'q_voice';
     const inVoice = Array.from(G.remotes.values()).filter((r) => r.meta && r.meta.vc);
@@ -125,7 +129,7 @@ export const ui = {
       this.text(244, y, (r.talking ? '🔊 ' : '· ') + r.meta.name, { fs: 14, c: r.talking ? '#9cf09c' : '#fff', max: compact ? 280 : 170 });
       if (!compact) this.btn(416, y - 12, 106, 24, muted ? '🔈 Ouvir' : '🔇 Mudo', () => G.toggleMute(r.id), { bg: muted ? '#8a4a4a' : '#33355a', fs: 13 });
     });
-    this.text(384, 420, 'Mais perto = mais alto. Silenciar: Social > Jogadores.', { a: 'center', fs: 12, c: '#99a', b: false, max: 320 });
+    this.text(384, 420, 'Mais perto = mais alto. Silenciar: Social > Jogadores.', { a: 'center', fs: 12, c: '#c7bee7', b: false, max: 320 });
     this.text(384, 442, 'Nunca diga seu endereço, telefone ou senhas.', { a: 'center', fs: 12, c: '#ffb0a0', b: false, max: 320 });
     if (voice.err) this.text(384, 470, voice.err, { a: 'center', fs: 12, c: '#ff9a8a', b: false, max: 320 });
   },
@@ -133,7 +137,7 @@ export const ui = {
     this.qhead('🌈 Grande Prêmio', true); this.text(384, 68, 'Contra bot (dificuldade):', { a: 'center', fs: 14, c: '#ffd76a' });
     DIFFS.forEach((d, i) => this.btn(224 + (i % 2) * 162, 80 + Math.floor(i / 2) * 50, 158, 44, d.i + ' ' + d.n, () => { this.hide(); gp.choose('bot', i); }, { bg: i === 4 ? '#7a2a8a' : '#3a6a9a', fs: 16 }));
     this.text(384, 246, (S.d.stats.gpBest || 0) ? '🏆 Maior vitória: ' + DIFFS[(S.d.stats.gpBest || 1) - 1].n : 'Todo bot dá para vencer (o Impossível só com os turbos)', { a: 'center', fs: 12, c: '#bfe6ff', b: false, max: 320 });
-    this.btn(224, 262, 320, 48, '👥 Corrida com jogadores' + (gp.mode === 'mp' ? ' ✔' : ''), () => { gp.choose('mp'); }, { bg: '#4a5cc8', fs: 17 });
+    this.btn(224, 262, 320, 48, '👥 Corrida com jogadores' + (gp.mode === 'mp' ? ' ✔' : ''), () => { gp.choose('mp'); }, { bg: '#604abd', fs: 17 });
     if (gp.mode === 'mp') this.btn(224, 316, 320, 48, '🏁 Largar agora (todos no mapa)', () => { this.hide(); gp.requestStart(); }, { bg: '#3a9a5a', fs: 17 });
     this.btn(224, gp.mode === 'mp' ? 370 : 316, 320, 44, '⏱ Treino sozinho', () => { this.hide(); gp.choose('solo'); }, { bg: '#33355a', fs: 16 });
     this.btn(224, 446, 320, 40, '🚪 Voltar para a Vila', () => { this.hide(); G.travel('village'); }, { bg: '#8a4a4a', fs: 15 });
@@ -144,34 +148,34 @@ export const ui = {
     y = this.wrap(234, y + 6, '☣ Infectados: acessórios derretem, dentes enormes, olhos verdes e +5% de velocidade.', 300, 20, { fs: 14, b: false, c: '#c8ff80' });
     y = this.wrap(234, y + 6, '🐱 Sobreviva até o tempo acabar para ganhar a rodada.', 300, 20, { fs: 14, b: false, c: '#bfe6ff' });
     this.btn(224, 268, 320, 62, '🤖 Jogar com bots', () => { infect.choose('bots'); this.hide(); }, { bg: '#3a9a5a', fs: 21, sel: infect.mode === 'bots' });
-    this.btn(224, 340, 320, 62, '👥 Multiplayer real', () => { infect.choose('mp'); this.hide(); }, { bg: '#4a5cc8', fs: 21, sel: infect.mode === 'mp' });
-    this.text(384, 424, 'No multiplayer, todos da sua sala neste mapa jogam juntos.', { a: 'center', fs: 12, c: '#99a', b: false, max: 320 });
+    this.btn(224, 340, 320, 62, '👥 Multiplayer real', () => { infect.choose('mp'); this.hide(); }, { bg: '#604abd', fs: 21, sel: infect.mode === 'mp' });
+    this.text(384, 424, 'No multiplayer, todos da sua sala neste mapa jogam juntos.', { a: 'center', fs: 12, c: '#c7bee7', b: false, max: 320 });
     this.btn(224, 448, 320, 40, '🚪 Voltar para a Vila', () => { this.hide(); G.travel('village'); }, { bg: '#8a4a4a', fs: 16 });
   },
   p_q_chat() {
     this.qhead('💬 Chat'); const g = this.g, log = G.chatLog.slice(-5); g.fillStyle = 'rgba(255,255,255,0.07)'; roundRect(g, 224, 58, 320, 136, 10); g.fill();
-    if (!log.length) this.text(384, 126, 'Nenhuma mensagem ainda.', { a: 'center', fs: 15, c: '#99a', b: false });
+    if (!log.length) this.text(384, 126, 'Nenhuma mensagem ainda.', { a: 'center', fs: 15, c: '#c7bee7', b: false });
     log.forEach((m, i) => this.text(234, 74 + i * 26, m.who + ': ' + m.text, { fs: 14, b: false, max: 300, c: i === log.length - 1 ? '#fff' : '#cfd3ea' }));
     QUICK_CHAT.forEach((q, i) => this.btn(224 + (i % 2) * 162, 202 + Math.floor(i / 2) * 40, 158, 36, q, () => { G.say(q); play('click', 0.4); }, { bg: '#33355a', fs: 15 }));
-    this.btn(224, 446, 320, 46, '⌨ Escrever mensagem', () => this.keyboard('Mensagem para a sala', '', 60, (t) => G.say(t), 'q_chat'), { bg: '#4a5cc8', fs: 17 });
+    this.btn(224, 446, 320, 46, '⌨ Escrever mensagem', () => this.keyboard('Mensagem para a sala', '', 60, (t) => G.say(t), 'q_chat'), { bg: '#604abd', fs: 17 });
   },
   p_q_pets() {
     this.qhead('🐾 Bichinhos'); const off = this.qpager(PETS.length, 6);
     PETS.slice(off, off + 6).forEach((p, i) => { const ok = S.petOk(p), on = S.d.pet === p.id, pr = p.price ? S.buyPrice(p.price) : 0;
-      this.qrow(i, (on ? '✔ ' : '') + p.n + (ok || !p.price ? '' : '  —  ' + pr + ' 💰'), p.id === 'none' ? 'Sem bichinho' : ok ? (on ? 'Seguindo você' : 'Toque para chamar') : p.how ? p.how : S.d.coins < pr ? 'Moedas insuficientes' : 'Toque para adotar', () => { this.msg = S.setPet(p.id); if (!this.msg) emit('saveNow'); }, { sel: on, off: !ok && (!p.price || S.d.coins < pr), bg: ok ? '#4a5cc8' : '#3a9a5a' }); });
+      this.qrow(i, (on ? '✔ ' : '') + p.n + (ok || !p.price ? '' : '  —  ' + pr + ' 💰'), p.id === 'none' ? 'Sem bichinho' : ok ? (on ? 'Seguindo você' : 'Toque para chamar') : p.how ? p.how : S.d.coins < pr ? 'Moedas insuficientes' : 'Toque para adotar', () => { this.msg = S.setPet(p.id); if (!this.msg) emit('saveNow'); }, { sel: on, off: !ok && (!p.price || S.d.coins < pr), bg: ok ? '#604abd' : '#3a9a5a' }); });
     this.btn(224, 412, 320, 44, '🐎 Montarias' + (mounts.cur() ? ' (montado)' : ''), () => { this.page = 'q_mounts'; this.scroll = 0; }, { bg: '#a0603a', fs: 18 });
   },
   p_q_mounts() {
     this.qhead('🐎 Montarias'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_pets'; this.scroll = 0; }, { bg: '#33355a' }); const off = this.qpager(MOUNTS.length, 6), cur = mounts.cur();
     MOUNTS.slice(off, off + 6).forEach((m, i) => { const own = mounts.owned(m.id), on = m.id === 'none' ? !cur : cur && cur.id === m.id, pr = m.price ? S.buyPrice(m.price) : 0, lock = m.level && S.d.level < m.level;
-      this.qrow(i, (on ? '✔ ' : '') + m.n + (own ? '' : '  —  ' + pr + ' 💰'), lock && !own ? '🔒 Precisa do nível ' + m.level : (own ? (on ? 'Montado · ' : 'Toque para montar · ') : '') + m.d, () => { this.msg = m.id === 'none' ? (mounts.dismount(), '') : own ? mounts.ride(m.id) : mounts.buy(m.id); if (!this.msg) emit('saveNow'); }, { sel: on, off: !own && (lock || S.d.coins < pr), bg: own ? '#4a5cc8' : '#3a9a5a' }); });
+      this.qrow(i, (on ? '✔ ' : '') + m.n + (own ? '' : '  —  ' + pr + ' 💰'), lock && !own ? '🔒 Precisa do nível ' + m.level : (own ? (on ? 'Montado · ' : 'Toque para montar · ') : '') + m.d, () => { this.msg = m.id === 'none' ? (mounts.dismount(), '') : own ? mounts.ride(m.id) : mounts.buy(m.id); if (!this.msg) emit('saveNow'); }, { sel: on, off: !own && (lock || S.d.coins < pr), bg: own ? '#604abd' : '#3a9a5a' }); });
     this.text(384, 446, 'PC: tecla J monta/desmonta · Corrida de montaria no Autódromo', { a: 'center', fs: 12, c: '#ffd76a', b: false, max: 320 });
   },
   p_q_craft() {
     this.qhead('🔨 Fabricar'); const off = this.qpager(RECIPES.length, 6);
     RECIPES.slice(off, off + 6).forEach((r, i) => { const st = S.recipeState(r); const need = Object.keys(r.need).map((k) => ITEMS[k].n + ' ' + S.count(k) + '/' + r.need[k]).join(' · ');
       this.qrow(i, (st.done ? '✔ ' : '') + r.n, st.done ? 'Você já tem' : st.locked ? 'Fabrique o nível anterior primeiro' : need, () => { this.msg = S.craft(r); if (!this.msg) emit('saveNow'); }, { off: !st.ok, bg: '#3a9a5a' }); });
-    this.text(384, 424, 'Materiais vêm de mineração, coleta e pesca.', { a: 'center', fs: 13, c: '#99a', b: false });
+    this.text(384, 424, 'Materiais vêm de mineração, coleta e pesca.', { a: 'center', fs: 13, c: '#c7bee7', b: false });
   },
   p_q_avatar() {
     this.btn(224, 416, 156, 34, 'Skins especiais', () => { this.page = 'q_skins'; }, { bg: '#5a438e' });
@@ -197,34 +201,36 @@ export const ui = {
   p_q_presets() {
     this.qhead('✨ Avatares prontos'); const off = this.qpager(PRESETS.length, 6);
     PRESETS.slice(off, off + 6).forEach((p, i) => { const L = p.look; this.qrow(i, p.n, AGES[L.age] + ' · ' + OUTFITS[L.outfit] + (L.laser ? ' · laser ' + LASERS[L.laser][0].toLowerCase() : ''), () => {
-      const keep = S.look.acc || 0; S.look = Object.assign({}, L, { acc: keep, modelStyle: S.look.modelStyle }); if (L.hat && S.d.hats.indexOf(L.hat) < 0) S.d.hats.push(L.hat); if (p.egg) { S.toast('🎄 Easter egg: Trio da Ceia (homenagem a @frostyresenha)', '#ffd76a'); play('secret', 0.6); } this._look(); }, { bg: p.egg ? '#a03a4a' : '#4a5cc8' }); });
-    this.text(384, 446, 'Seu acessório conquistado continua. Ajuste depois em Avatar.', { a: 'center', fs: 13, c: '#99a', b: false, max: 330 });
+      const keep = S.look.acc || 0; S.look = Object.assign({}, L, { acc: keep, modelStyle: S.look.modelStyle }); if (L.hat && S.d.hats.indexOf(L.hat) < 0) S.d.hats.push(L.hat); if (p.egg) { S.toast('🎄 Easter egg: Trio da Ceia (homenagem a @frostyresenha)', '#ffd76a'); play('secret', 0.6); } this._look(); }, { bg: p.egg ? '#a03a4a' : '#604abd' }); });
+    this.text(384, 446, 'Seu acessório conquistado continua. Ajuste depois em Avatar.', { a: 'center', fs: 13, c: '#c7bee7', b: false, max: 330 });
   },
   p_q_skins() {
     this.qhead('Skins especiais');
     this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_avatar'; this.scroll = 1; }, { bg: '#33355a' });
     this.qrow(0, 'Visual normal', null, () => { S.look.skin = ''; this._look(); }, { sel: !S.look.skin, bg: '#33355a' });
-    SPECIAL_SKINS.forEach((skin, index) => {
-      const available = canWearSkin(skin, S.d.level, admin.is);
-      this.qrow(index + 1, skin.n, skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
+    const list=[...SPECIAL_SKINS,...rewards.filter(r=>S.d.ach.includes(r.ach))];
+    const offset=this.qpager(list.length,5);
+    list.slice(offset,offset+5).forEach((skin, index) => {
+      const available = skin.ach || canWearSkin(skin, S.d.level, admin.is);
+      this.qrow(index + 1, skin.n, skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
     });
   },
   p_q_catmodel() {
     this.qhead('Modelo do gato');
     this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_avatar'; }, { bg: '#33355a' });
     CAT_MODEL_STYLES.forEach((style, i) => {
-      this.qrow(i, style.name, null, () => { S.look.modelStyle = style.id; this._look(); }, { sel: S.look.modelStyle === style.id, bg: '#4a5cc8' });
+      this.qrow(i, style.name, null, () => { S.look.modelStyle = style.id; this._look(); }, { sel: S.look.modelStyle === style.id, bg: '#604abd' });
     });
   },
   // ---------- casa ----------
   p_q_home() {
     this.qhead('🏠 Casa'); const hm = home.my(), hs = HOUSES.find((x) => x.id === hm.t) || HOUSES[0], mine = home.mine(), l = home.cur();
     if (!mine) { this.qrow(0, '🏠 Ir para minha casa', hs.icon + ' ' + hs.n + ' · ' + l.it.length + ' móveis', () => this.goHome(), { bg: '#3a9a5a' });
-      this.qrow(1, '🏡 Trocar / comprar casa', HOUSES.filter((x) => hm.has.indexOf(x.id) >= 0).length + '/' + HOUSES.length + ' casas', () => { this.page = 'q_houses'; this.scroll = 0; }, { bg: '#4a5cc8' });
+      this.qrow(1, '🏡 Trocar / comprar casa', HOUSES.filter((x) => hm.has.indexOf(x.id) >= 0).length + '/' + HOUSES.length + ' casas', () => { this.page = 'q_houses'; this.scroll = 0; }, { bg: '#604abd' });
       this.qrow(2, '🔒 Visitas: ' + ['Todos', 'Só amigos', 'Trancada'][hm.lock], 'Quem pode entrar na sua casa', () => home.setLock((hm.lock + 1) % 3), { bg: '#33355a' });
       this.text(384, 270, G.mapId === 'home' ? 'Você está visitando: ' + home.ownerName : 'Visite amigos em Social (botão 🏠).', { a: 'center', fs: 14, c: '#bfe6ff', b: false, max: 330 }); return; }
     this.qrow(0, home.editing ? '✏ Decorar: LIGADO' : '✏ Decorar: desligado', home.editing ? (home.brush ? (home.tool === 'erase' ? 'Guardando móveis' : 'Colocando: ' + FURN_BY[home.brush].n) : 'Escolha um móvel') : 'Liga o modo de colocar móveis', () => home.setEditing(!home.editing), { sel: home.editing, bg: '#3a9a5a' });
-    this.qrow(1, '🛋 Catálogo de móveis', FURN.length + ' móveis · 💰 ' + S.d.coins, () => { this.page = 'q_hcat'; this.scroll = 0; }, { bg: '#4a5cc8' });
+    this.qrow(1, '🛋 Catálogo de móveis', FURN.length + ' móveis · 💰 ' + S.d.coins, () => { this.page = 'q_hcat'; this.scroll = 0; }, { bg: '#604abd' });
     const B = (x, y, w, label, cb, o) => this.btn(x, y, w, 46, label, cb, Object.assign({ bg: '#33355a', fs: 15 }, o || {}));
     B(224, 182, 104, '⟲ Girar', () => { home.rot = (home.rot + 7) % 8; }); B(332, 182, 104, '⟳ Girar', () => { home.rot = (home.rot + 1) % 8; }); B(440, 182, 104, home.tool === 'erase' ? '📦 Guardar ✔' : '📦 Guardar', () => { home.tool = home.tool === 'erase' ? 'place' : 'erase'; home.setEditing(true); }, { sel: home.tool === 'erase' });
     B(224, 234, 104, '↩ Desfazer', () => home.undoLast(), { off: !home.undo.length }); B(332, 234, 212, '🎨 Cor: ' + COL_NAMES[home.color], () => { home.color = (home.color + 1) % COLS.length; });
@@ -233,42 +239,42 @@ export const ui = {
     B(224, 390, 160, '🏡 Casas', () => { this.page = 'q_houses'; this.scroll = 0; }); B(388, 390, 156, '🔒 ' + ['Todos', 'Amigos', 'Trancada'][hm.lock], () => home.setLock((hm.lock + 1) % 3));
     B(224, 442, 160, '🧹 Guardar tudo', () => home.clearAll(), { bg: '#8a4a4a', off: !l.it.length }); B(388, 442, 156, '🚪 Ir à Vila', () => { this.hide(); G.travel('village'); });
   },
-  p_q_hcat() { this.qhead('🛋 Catálogo'); FCATS.forEach((c, i) => { const n = FURN.filter((f) => f.cat === c).length; this.btn(224 + (i % 2) * 162, 64 + Math.floor(i / 2) * 64, 156, 58, c + ' (' + n + ')', () => { this.hcat = c; this.page = 'q_hitems'; this.scroll = 0; }, { bg: c === 'Festa e Natal' ? '#a03a4a' : '#4a5cc8', fs: 16 }); }); this.text(384, 340, 'Compre uma vez e recoloque à vontade. Guardar devolve o móvel ao estoque.', { a: 'center', fs: 13, c: '#99a', b: false, max: 320 }); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_home'; }, { bg: '#33355a' }); },
+  p_q_hcat() { this.qhead('🛋 Catálogo'); FCATS.forEach((c, i) => { const n = FURN.filter((f) => f.cat === c).length; this.btn(224 + (i % 2) * 162, 64 + Math.floor(i / 2) * 64, 156, 58, c + ' (' + n + ')', () => { this.hcat = c; this.page = 'q_hitems'; this.scroll = 0; }, { bg: c === 'Festa e Natal' ? '#a03a4a' : '#604abd', fs: 16 }); }); this.text(384, 340, 'Compre uma vez e recoloque à vontade. Guardar devolve o móvel ao estoque.', { a: 'center', fs: 13, c: '#c7bee7', b: false, max: 320 }); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_home'; }, { bg: '#33355a' }); },
   p_q_hitems() {
     this.qhead('🛋 ' + (this.hcat || '')); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_hcat'; this.scroll = 0; }, { bg: '#33355a' }); const list = FURN.filter((f) => f.cat === this.hcat), off = this.qpager(list.length, 6);
-    list.slice(off, off + 6).forEach((f, i) => { const sp = home.spare(f.id), pl = home.placed(f.id); this.qrow(i, (home.brush === f.id ? '✔ ' : '') + f.n, sp > 0 ? 'No estoque: ' + sp + ' (grátis)' : f.price + ' 💰' + (pl ? ' · ' + pl + ' colocado(s)' : '') + (S.d.coins < f.price ? ' · moedas insuficientes' : ''), () => { if (!home.mine()) { this.msg = 'Vá para sua casa para decorar'; return; } home.setBrush(f.id); this.hide(); }, { sel: home.brush === f.id, bg: sp > 0 ? '#3a9a5a' : '#4a5cc8', off: sp <= 0 && S.d.coins < f.price }); });
+    list.slice(off, off + 6).forEach((f, i) => { const sp = home.spare(f.id), pl = home.placed(f.id); this.qrow(i, (home.brush === f.id ? '✔ ' : '') + f.n, sp > 0 ? 'No estoque: ' + sp + ' (grátis)' : f.price + ' 💰' + (pl ? ' · ' + pl + ' colocado(s)' : '') + (S.d.coins < f.price ? ' · moedas insuficientes' : ''), () => { if (!home.mine()) { this.msg = 'Vá para sua casa para decorar'; return; } home.setBrush(f.id); this.hide(); }, { sel: home.brush === f.id, bg: sp > 0 ? '#3a9a5a' : '#604abd', off: sp <= 0 && S.d.coins < f.price }); });
     this.text(384, 446, '💰 ' + S.d.coins + ' · mire no chão (ou na parede) e aperte o gatilho', { a: 'center', fs: 13, c: '#ffd76a', b: false, max: 330 });
   },
   p_q_houses() {
     this.qhead('🏡 Casas'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_home'; }, { bg: '#33355a' }); const hm = home.my(), off = this.qpager(HOUSES.length, 6);
-    HOUSES.slice(off, off + 6).forEach((h, i) => { const has = hm.has.indexOf(h.id) >= 0, on = hm.t === h.id, pr = S.buyPrice(h.price); this.qrow(i, (on ? '✔ ' : '') + h.icon + ' ' + h.n, on ? 'Sua casa atual' : has ? 'Toque para morar aqui (os móveis de cada casa ficam salvos)' : pr + ' 💰 · ' + h.W + '×' + h.D + ' m', () => { this.msg = home.buyHouse(h.id); if (!this.msg && G.mapId !== 'home') { this.hide(); home.goMine(G); } }, { sel: on, off: !has && S.d.coins < pr, bg: has ? '#4a5cc8' : '#3a9a5a' }); });
+    HOUSES.slice(off, off + 6).forEach((h, i) => { const has = hm.has.indexOf(h.id) >= 0, on = hm.t === h.id, pr = S.buyPrice(h.price); this.qrow(i, (on ? '✔ ' : '') + h.icon + ' ' + h.n, on ? 'Sua casa atual' : has ? 'Toque para morar aqui (os móveis de cada casa ficam salvos)' : pr + ' 💰 · ' + h.W + '×' + h.D + ' m', () => { this.msg = home.buyHouse(h.id); if (!this.msg && G.mapId !== 'home') { this.hide(); home.goMine(G); } }, { sel: on, off: !has && S.d.coins < pr, bg: has ? '#604abd' : '#3a9a5a' }); });
   },
   p_q_items() {
     this.qhead('🗡 Itens na pata'); const LIST = HELD.filter((h) => !h.lock || S.d.held.indexOf(h.id) >= 0), off = this.qpager(LIST.length, 6);
-    LIST.slice(off, off + 6).forEach((h, i) => { const own = S.d.held.indexOf(h.id) >= 0, on = S.d.hand === h.id, pr = S.buyPrice(h.price); this.qrow(i, (on ? '✔ ' : '') + h.n + (own ? '' : '  —  ' + pr + ' 💰'), h.d + (own ? on ? '  (na pata)' : '  — toque para segurar' : S.d.coins < pr ? '  — moedas insuficientes' : '  — toque para comprar'), () => { this.msg = S.setHand(h.id); if (!this.msg) emit('saveNow'); }, { sel: on, off: !own && S.d.coins < pr, bg: own ? '#4a5cc8' : '#3a9a5a' }); });
+    LIST.slice(off, off + 6).forEach((h, i) => { const own = S.d.held.indexOf(h.id) >= 0, on = S.d.hand === h.id, pr = S.buyPrice(h.price); this.qrow(i, (on ? '✔ ' : '') + h.n + (own ? '' : '  —  ' + pr + ' 💰'), h.d + (own ? on ? '  (na pata)' : '  — toque para segurar' : S.d.coins < pr ? '  — moedas insuficientes' : '  — toque para comprar'), () => { this.msg = S.setHand(h.id); if (!this.msg) emit('saveNow'); }, { sel: on, off: !own && S.d.coins < pr, bg: own ? '#604abd' : '#3a9a5a' }); });
     this.text(384, 424, '💰 ' + S.d.coins + ' moedas · o bônus vale enquanto o item está na pata', { a: 'center', fs: 13, c: '#ffd76a', b: false, max: 330 });
   },
   p_q_spawn() {
     this.qhead('📦 Colocar objetos'); let mine = 0; G.props.forEach((p) => { if (p.owner === (net.id || 'me')) mine++; });
-    PROPS.slice(0, 6).forEach((p, i) => this.qrow(i, p.n, p.spring ? 'Pula alto! Aparece à sua frente' : p.fire ? 'Decoração com faíscas' : p.nocol ? 'Decoração' : 'Sólido: dá para subir e escalar', () => { G.spawnProp(p.id); }, { bg: '#4a5cc8' }));
-    this.btn(224, 414, 156, 42, PROPS[6].n, () => G.spawnProp(PROPS[6].id), { bg: '#4a5cc8', fs: 16 }); this.btn(388, 414, 156, 42, '🧹 Limpar (' + mine + '/8)', () => G.clearProps(), { bg: '#8a4a4a', fs: 16, off: !mine });
-    this.text(384, 480, 'Todos na sala veem seus objetos.', { a: 'center', fs: 13, c: '#99a', b: false });
+    PROPS.slice(0, 6).forEach((p, i) => this.qrow(i, p.n, p.spring ? 'Pula alto! Aparece à sua frente' : p.fire ? 'Decoração com faíscas' : p.nocol ? 'Decoração' : 'Sólido: dá para subir e escalar', () => { G.spawnProp(p.id); }, { bg: '#604abd' }));
+    this.btn(224, 414, 156, 42, PROPS[6].n, () => G.spawnProp(PROPS[6].id), { bg: '#604abd', fs: 16 }); this.btn(388, 414, 156, 42, '🧹 Limpar (' + mine + '/8)', () => G.clearProps(), { bg: '#8a4a4a', fs: 16, off: !mine });
+    this.text(384, 480, 'Todos na sala veem seus objetos.', { a: 'center', fs: 13, c: '#c7bee7', b: false });
   },
-  p_q_emotes() { this.qhead('😺 Emotes'); EMOTES.forEach((e, i) => this.btn(224 + (i % 2) * 162, 64 + Math.floor(i / 2) * 58, 156, 52, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { bg: '#4a5cc8', fs: 18 })); },
+  p_q_emotes() { this.qhead('😺 Emotes'); EMOTES.forEach((e, i) => this.btn(224 + (i % 2) * 162, 64 + Math.floor(i / 2) * 58, 156, 52, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { bg: '#604abd', fs: 18 })); },
   goHome() { if (home.goMine(G)) this.hide(); },
   p_q_travel() {
     this.qhead('🗺 Viajar');
-    const maps = MAP_ORDER.filter((id) => id === 'village' || S.d.maps.indexOf(id) >= 0);
+    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || S.d.maps.indexOf(id) >= 0);
     const ids = ['home', ...maps], off = this.qpager(ids.length, 6);
     ids.slice(off, off + 6).forEach((id, i) => {
       if (id === 'home') this.qrow(i, '🏠 Ir para minha casa', home.mine() ? 'Você está aqui' : 'Toque para viajar', () => this.goHome(), { off: home.mine(), bg: '#3a9a5a' });
-      else this.qrow(i, MAP_ICONS[id] + ' ' + MAPS[id].name, id === G.mapId ? 'Você está aqui' : 'Toque para viajar', () => { this.hide(); G.travel(id); }, { off: id === G.mapId, bg: '#4a5cc8' });
+      else this.qrow(i, MAP_ICONS[id] + ' ' + MAPS[id].name, id === G.mapId ? 'Você está aqui' : 'Toque para viajar', () => { this.hide(); G.travel(id); }, { off: id === G.mapId, bg: '#604abd' });
     });
-    if (maps.length < MAP_ORDER.length) this.text(384, 440, 'Outros mapas: entre pelos portais da Vila.', { a: 'center', fs: 13, c: '#99a', b: false });
+    if (maps.length < MAP_ORDER.length) this.text(384, 440, 'Outros mapas: entre pelos portais da Vila.', { a: 'center', fs: 13, c: '#c7bee7', b: false });
   },
   p_q_use() { this.qhead('🍖 Comida'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_job'; }, { bg: '#33355a' }); const ids = Object.keys(ITEMS).filter((id) => ITEMS[id].k === 'food' && (S.count(id) || id === 'snack')), off = this.qpager(ids.length, 6);
     ids.slice(off, off + 6).forEach((id, i) => { const it = ITEMS[id], c = S.count(id); this.qrow(i, it.n + '  x' + c, (it.heal ? '+' + it.heal + ' de vida' : '') + (it.boost ? (it.heal ? ' · ' : '') + '+20% de XP por ' + Math.round(it.boost / 60 * 10) / 10 + ' min' : ''), () => S.useItem(id), { off: !c, bg: '#3a9a5a' }); });
-    this.text(384, 446, 'Vida: ' + Math.round(S.hp) + '/' + S.maxHp() + ' · comida nas mercearias ou feita por cozinheiros', { a: 'center', fs: 12, c: '#99a', b: false, max: 320 }); },
+    this.text(384, 446, 'Vida: ' + Math.round(S.hp) + '/' + S.maxHp() + ' · comida nas mercearias ou feita por cozinheiros', { a: 'center', fs: 12, c: '#c7bee7', b: false, max: 320 }); },
   p_q_job() {
     const j = jobs.cur(); this.qhead('💼 ' + j.i + ' ' + j.n); const rows = [];
     if (j.id === 'chef') rows.push(['🍳 Cozinhar', 'Pratos com peixe, cogumelo, abóbora…', () => { this.page = 'q_cook'; this.scroll = 0; }]);
@@ -281,16 +287,16 @@ export const ui = {
     rows.push(['👔 Escolher profissão', j.id ? 'Atual: ' + j.n : 'Cozinheiro, médico, policial, bombeiro…', () => { this.page = 'q_jobs'; this.scroll = 0; }]);
     if (j.id) rows.push(['👔 Vestir uniforme', 'Roupa e chapéu da profissão', () => jobs.uniform()]);
     rows.push(['🍖 Comer', 'Comidas da bolsa', () => { this.page = 'q_use'; this.scroll = 0; }]);
-    rows.slice(0, 7).forEach((r, i) => this.qrow(i, r[0], r[1], r[2], { bg: i < rows.length - 3 ? '#3a9a5a' : '#4a5cc8' }));
+    rows.slice(0, 7).forEach((r, i) => this.qrow(i, r[0], r[1], r[2], { bg: i < rows.length - 3 ? '#3a9a5a' : '#604abd' }));
   },
   p_q_jobs() { this.qhead('👔 Profissões'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_job'; }, { bg: '#33355a' }); const off = this.qpager(JOBS.length, 6);
-    JOBS.slice(off, off + 6).forEach((j, i) => this.qrow(i, (S.d.job === j.id || (!S.d.job && !j.id) ? '✔ ' : '') + j.i + ' ' + j.n, j.d, () => { jobs.set(j.id); this.page = 'q_job'; }, { sel: (S.d.job || '') === j.id, bg: '#4a5cc8' })); },
+    JOBS.slice(off, off + 6).forEach((j, i) => this.qrow(i, (S.d.job === j.id || (!S.d.job && !j.id) ? '✔ ' : '') + j.i + ' ' + j.n, j.d, () => { jobs.set(j.id); this.page = 'q_job'; }, { sel: (S.d.job || '') === j.id, bg: '#604abd' })); },
   p_q_cook() { this.qhead('🍳 Cozinhar'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_job'; }, { bg: '#33355a' }); const off = this.qpager(COOK.length, 6);
     COOK.slice(off, off + 6).forEach((r, i) => { const ok = Object.keys(r.need).every((k) => S.count(k) >= r.need[k]); this.qrow(i, ITEMS[r.id].n + (r.n > 1 ? ' x' + r.n : ''), Object.keys(r.need).map((k) => ITEMS[k].n + ' ' + S.count(k) + '/' + r.need[k]).join(' · '), () => { this.msg = jobs.cook(r); }, { off: !ok, bg: '#3a9a5a' }); }); },
   p_q_shopown() { this.qhead('🛒 Minha lojinha'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_job'; }, { bg: '#33355a' });
     const ids = Object.keys(S.d.inv).filter((id) => S.count(id) > 0 && jobs.sellable(id)), off = this.qpager(ids.length, 5);
-    if (!ids.length) this.text(384, 120, 'Sua bolsa não tem itens vendáveis.', { a: 'center', fs: 15, c: '#99a', b: false });
-    ids.slice(off, off + 5).forEach((id, i) => { const on = S.d.shop && S.d.shop[id]; this.qrow(i, (on ? '✔ À venda: ' : '') + ITEMS[id].n + ' x' + S.count(id), priceOf(id) + ' 💰 cada · toque para ' + (on ? 'tirar da vitrine' : 'colocar à venda'), () => jobs.toggleSale(id), { sel: on, bg: '#4a5cc8' }); });
+    if (!ids.length) this.text(384, 120, 'Sua bolsa não tem itens vendáveis.', { a: 'center', fs: 15, c: '#c7bee7', b: false });
+    ids.slice(off, off + 5).forEach((id, i) => { const on = S.d.shop && S.d.shop[id]; this.qrow(i, (on ? '✔ À venda: ' : '') + ITEMS[id].n + ' x' + S.count(id), priceOf(id) + ' 💰 cada · toque para ' + (on ? 'tirar da vitrine' : 'colocar à venda'), () => jobs.toggleSale(id), { sel: on, bg: '#604abd' }); });
     this.text(384, 372, jobs.shopOpenHere() ? '🟢 Loja ABERTA: visitantes compram no Caixa' : '🔴 Fechada: fique na sua casa com um Caixa da lojinha', { a: 'center', fs: 13, c: jobs.shopOpenHere() ? '#9cf09c' : '#ff9a8a', b: false, max: 320 });
     this.text(384, 396, 'Vendas nesta sessão: ' + jobs.sales + (S.d.job === 'vendedor' ? ' · +25% de bônus' : ''), { a: 'center', fs: 13, c: '#ffd76a', b: false }); },
   p_q_shop() { this.qhead('🛍️ Lojinha'); const L = jobs.shopList;
@@ -370,7 +376,7 @@ export const ui = {
     for (const t of this.toasts) t.life -= dt; if (this.toasts.length && this.toasts[0].life <= 0) { this.toasts.shift(); this.hudDirty = true; }
     this.hudT -= dt; if (this.hudDirty && this.hudT <= 0) { this.hudDirty = false; this.hudT = 0.2; this.drawHud(); }
     this.cross.visible = this.player.desktop;
-    const modeLabel = G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
+    const modeLabel = !(G.festival?.id>=0) && G.mapId!=='echoes' && G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
     if (modeLabel !== this._ml) { this._ml = modeLabel; this.hudDirty = true; }
     if (this.chatT > 0) { this.chatT -= dt; this.chatPlane.material.opacity = Math.min(1, this.chatT); this.chatPlane.visible = this.chatT > 0 && !(this.open && this.page === 'kb'); }
     if (this.bannerT > 0) { this.bannerT -= dt; this.banner.material.opacity = Math.min(1, this.bannerT * 2); this.banner.scale.setScalar(1 + Math.max(0, this.bannerT - (this.bannerT > 0 ? 0 : 0)) * 0); if (this.bannerT <= 0) this.banner.visible = false; }
@@ -387,13 +393,14 @@ export const ui = {
 
   // ---------- primitivas de desenho ----------
   btn(x, y, w, h, label, cb, o) {
-    o = o || {}; const g = this.g; g.fillStyle = o.off ? '#3a3850' : o.sel ? '#e8a030' : o.bg || '#4a5cc8'; roundRect(g, x, y, w, h, 9); g.fill();
-    g.fillStyle = o.off ? '#8a88a0' : o.fg || '#fff'; let fs = o.fs || 20; g.font = 'bold ' + fs + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const tw = g.measureText(label).width; if (tw > w - 8) { fs = Math.max(11, Math.floor(fs * (w - 8) / tw)); g.font = 'bold ' + fs + 'px sans-serif'; }
+    o = o || {}; const g = this.g; g.fillStyle = o.sel ? '#ffda89' : o.off ? '#403861' : o.bg || '#604abd'; roundRect(g, x, y, w, h, Math.min(16,h*.35,w*.35)); g.fill();
+    if(!o.off){g.fillStyle='#ffffff30';roundRect(g,x+6,y+2,w-12,2,1);g.fill();}
+    g.fillStyle = o.sel ? '#302055' : o.off ? '#c9c4db' : o.fg || '#fff'; let fs = o.fs || 20; g.font = 'bold ' + fs + 'px "Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(label).width; if (tw > w - 8) { fs = Math.max(11, Math.floor(fs * (w - 8) / tw)); g.font = 'bold ' + fs + 'px "Trebuchet MS",sans-serif'; }
     g.fillText(label, x + w / 2, y + h / 2 + 1); this.widgets.push({ x, y, w, h, cb, off: !!o.off });
   },
-  text(x, y, str, o) { o = o || {}; const g = this.g; g.fillStyle = o.c || '#fff'; g.font = (o.b === false ? '' : 'bold ') + (o.fs || 20) + 'px sans-serif'; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; if (o.max) { let s = str; while (s.length > 3 && g.measureText(s).width > o.max) s = s.slice(0, -2); if (s !== str) str = s + '…'; } g.fillText(str, x, y); },
-  wrap(x, y, str, maxW, lh, o) { const g = this.g; o = o || {}; g.font = (o.b === false ? '' : 'bold ') + (o.fs || 20) + 'px sans-serif'; const words = String(str).split(' '); let line = ''; for (const wd of words) { if (g.measureText(line + wd).width > maxW && line) { this.text(x, y, line, o); y += lh; line = ''; } line += wd + ' '; } if (line) { this.text(x, y, line, o); y += lh; } return y; },
+  text(x, y, str, o) { o = o || {}; const g = this.g; g.fillStyle = o.c || '#fff'; g.font = (o.b === false ? '' : 'bold ') + (o.fs || 20) + 'px "Trebuchet MS",sans-serif'; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; if (o.max) { let s = str; while (s.length > 3 && g.measureText(s).width > o.max) s = s.slice(0, -2); if (s !== str) str = s + '…'; } g.fillText(str, x, y); },
+  wrap(x, y, str, maxW, lh, o) { const g = this.g; o = o || {}; g.font = (o.b === false ? '' : 'bold ') + (o.fs || 20) + 'px "Trebuchet MS",sans-serif'; const words = String(str).split(' '); let line = ''; for (const wd of words) { if (g.measureText(line + wd).width > maxW && line) { this.text(x, y, line, o); y += lh; line = ''; } line += wd + ' '; } if (line) { this.text(x, y, line, o); y += lh; } return y; },
   bar(x, y, w, h, f, c) { const g = this.g; g.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(g, x, y, w, h, h / 2); g.fill(); if (f > 0.01) { g.fillStyle = c; roundRect(g, x, y, Math.max(h, w * clamp(f, 0, 1)), h, h / 2); g.fill(); } },
   pager(n, per, y) { const pages = Math.max(1, Math.ceil(n / per)); this.scroll = clamp(this.scroll, 0, pages - 1); if (pages > 1) { this.btn(560, y, 50, 36, '◀', () => { this.scroll--; }, { off: this.scroll <= 0 }); this.text(650, y + 18, (this.scroll + 1) + '/' + pages, { a: 'center' }); this.btn(690, y, 50, 36, '▶', () => { this.scroll++; }, { off: this.scroll >= pages - 1 }); } return this.scroll * per; },
 
@@ -402,8 +409,8 @@ export const ui = {
     const g = this.g; this.widgets.length = 0; this.hover = null; this.hl.visible = false;
     g.clearRect(0, 0, W, H);
     if (!this['p_' + this.page]) this.page = 'map'; // página inválida: volta para o mapa em vez de quebrar
-    if (this.page[0] === 'q' && this.page[1] === '_') { g.fillStyle = 'rgba(24,22,44,0.95)'; roundRect(g, 214, 0, 340, H, 20); g.fill(); g.strokeStyle = '#ffd76a'; g.lineWidth = 3; roundRect(g, 216, 2, 336, H - 4, 18); g.stroke(); this['p_' + this.page](); if (this.msg) this.text(384, H - 14, this.msg, { a: 'center', c: '#ff9a8a', fs: 14 }); this.tex.needsUpdate = true; return; }
-    g.fillStyle = 'rgba(24,22,44,0.94)'; roundRect(g, 0, 0, W, H, 22); g.fill(); g.strokeStyle = '#6a7cff'; g.lineWidth = 3; roundRect(g, 2, 2, W - 4, H - 4, 20); g.stroke();
+    if (this.page[0] === 'q' && this.page[1] === '_') { g.fillStyle = 'rgba(37,27,79,0.98)'; roundRect(g, 214, 0, 340, H, 20); g.fill(); g.strokeStyle = '#ffd76a'; g.lineWidth = 3; roundRect(g, 216, 2, 336, H - 4, 18); g.stroke(); this['p_' + this.page](); if (this.msg) this.text(384, H - 14, this.msg, { a: 'center', c: '#ff9a8a', fs: 14 }); this.tex.needsUpdate = true; return; }
+    g.fillStyle = 'rgba(37,27,79,0.97)'; roundRect(g, 0, 0, W, H, 22); g.fill(); g.strokeStyle = '#bdabff'; g.lineWidth = 3; roundRect(g, 2, 2, W - 4, H - 4, 20); g.stroke();
     const sub2 = this.page === 'ach' || this.page === 'album' || this.page === 'perks' || this.page === 'accs'; const toCfg = this.page === 'news';
     const modal = this.page === 'news' || this.page === 'report' || this.page === 'banpick' || this.page === 'mk_pal' || this.page === 'dialog' || this.page === 'shop' || this.page === 'prof' || this.page === 'kb' || this.page === 'help' || sub2;
     const tabs = admin.is ? TABS.concat([['admin', '👑 Admin']]) : TABS, tw = 752 / tabs.length;
@@ -415,10 +422,68 @@ export const ui = {
   },
 
   // ---------- páginas ----------
+  p_festival() {
+    this.text(28,87,'Festival dos Bigodes',{fs:26,c:'#ffe299'});
+    this.text(28,120,'Primeira vitória por jogo no dia UTC · 30 moedas e 45 XP',{fs:17});
+    games.forEach(([name,desc],i)=>{
+      const score=S.d.festival?.[i],y=146+i*86;
+      this.btn(26,y,205,66,name,()=>{this.hide();openFestival(G,i);},{fs:19,bg:['#975087','#5144ba','#267369'][i]});
+      this.text(248,y+18,desc,{fs:17,max:490});
+      this.text(248,y+46,(score?'Recorde pessoal · '+score.best.toFixed(1)+' s':'Sem recorde')+
+        (score?.day===dayKey()?'   ✔ Prêmio recebido':''),{fs:16,c:'#88f6de'});
+    });
+    this.btn(26,417,188,49,'Voltar ao mapa',()=>{this.page='map';});
+    this.btn(229,417,240,49,'Diário dos Ecos',()=>{this.page='journal';this.scroll=0;});
+    if(G.festival?.id>=0)this.btn(486,417,245,49,'Encerrar partida',()=>{cancelFestival(G);this.hide();},{bg:'#98405d'});
+  },
+  p_journal(){
+    const level=S.d.echoes?.level||1,mark=S.d.echoes?.mark||0;
+    const count=Math.min(level,book.length);
+    const i=this.pager(count,1,432),page=book[i];
+    this.text(35,104,'Diário dos Ecos   ·   '+(i+1)+' / '+book.length,{fs:21,c:'#8deadd'});
+    this.text(35,162,page[0],{fs:32,c:'#ffda93'});
+    for(let j=0;j<3;j++){
+      const read=i+1<level||mark>j;
+      this.text(40,228+j*52,read?'★   '+page[j+2]:'☆   Encontre a estrela '+(j+1),{fs:22,c:read?'#fff':'#bab3dd'});
+    }
+    this.btn(34,422,218,50,'Voltar ao Festival',()=>{this.page='festival';this.scroll=0;});
+  },
+  p_memories() {
+    const r=G.world?.echoes;
+    if(!r){this.page='map';return;}
+    this.text(38,103,'Fase '+r.level+'  ·  '+r.page[0],{fs:29,c:'#ffdd94'});
+    this.text(38,150,'Colete as três estrelas em ordem e atravesse o arco.',{fs:19});
+    for(let i=0;i<3;i++){
+      const found=i<r.next;
+      this.text(45,211+i*54,found?'★  '+r.page[i+2]:'☆  Memória '+(i+1),{fs:22,c:found?'#ffdb88':'#bbb3dc'});
+    }
+    this.text(38,382,'Cada estrela também é um ponto de retorno.',{fs:18});
+    this.btn(38,420,210,54,'Voltar ao mapa',()=>{this.page='map';});
+  },
   p_map() {
     const ev = currentEvent(net.now()), shown = ev.active ? ev : eventInBlock(ev.block + 1); this.text(20, 80, 'Viagem rápida (mapas já visitados)', { c: '#bfe6ff' });
-    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; this.btn(20 + (i % 9) * 81, 98 + Math.floor(i / 9) * 82, 78, 76, MAP_ICONS[id] + ' ' + MAPS[id].name, () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#4a5cc8' }); });
-    this.text(20, 278, 'Mapas com 🔒 cinza: entre uma vez pelo portal na Vila para liberar.', { fs: 15, c: '#99a', b: false });
+    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%8)*91,y=97+Math.floor(i/8)*55;
+      this.btn(x,y,87,51,'', () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#604abd' });
+      const ctx=this.g, hue=(themes[id]||themes.village)[2];
+      ctx.fillStyle='#'+hue.toString(16).padStart(6,'0');
+      ctx.beginPath();ctx.arc(x+43,y+15,11,0,Math.PI*2);ctx.fill();
+      if(ok) this.text(x+43,y+15,MAP_ICONS[id],{a:'center',fs:17});
+      else {
+        ctx.strokeStyle=ctx.fillStyle='#342354';ctx.lineWidth=2.4;
+        ctx.beginPath();ctx.arc(x+43,y+13,4,Math.PI,Math.PI*2);ctx.stroke();
+        roundRect(ctx,x+36,y+13,14,9,3);ctx.fill();
+        ctx.fillStyle='#fff';ctx.fillRect(x+42,y+16,2,4);
+      }
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle=here?'#29204a':ok?'#fff':'#d7cfea';ctx.font='bold 14px "Trebuchet MS",sans-serif';
+      ctx.fillText(MAPS[id].name,x+43,y+38,81);
+    });
+    this.btn(385,61,140,32,'Festival',()=>{this.page='festival';},{fs:16,bg:'#24716f'});
+    this.btn(536,61,210,32,'🌠 Ecos · Fase '+(S.d.echoes?.level || 1),()=>{
+      if(G.mapId==='echoes') this.page='memories';
+      else {this.hide();G.travel('echoes');}
+    },{fs:16,bg:'#864287'});
+    this.text(20, 278, 'Mapas com 🔒 cinza: entre uma vez pelo portal na Vila para liberar.', { fs: 15, c: '#c7bee7', b: false });
     const g = this.g; g.fillStyle = 'rgba(255,255,255,0.07)'; roundRect(g, 20, 296, W - 40, 150, 12); g.fill();
     this.text(34, 318, '🌟 ' + (ev.active ? 'Evento ativo: ' : 'Próximo evento: ') + shown.ev.n, { c: '#ffe070' });
     this.text(34, 344, MAPS[shown.map].name + (ev.active ? ' — termina em ' : ' — começa em ') + Math.ceil(ev.left / 60) + ' min', { fs: 17, b: false });
@@ -458,16 +523,16 @@ export const ui = {
       const y = 250 + 59 * i;
       this.text(26, y + 13, ev.n + ' · ' + MAPS[ev.maps[0]].name, { fs: 17, max: 565 });
       this.text(26, y + 34, ev.d, { fs: 14, b: false, c: '#bfe6ff', max: 565 });
-      this.btn(600, y, 143, 42, 'Treinar', () => { G.practiceEvent(ev); this.hide(); }, { bg: '#4a5cc8', fs: 17 });
+      this.btn(600, y, 143, 42, 'Treinar', () => { G.practiceEvent(ev); this.hide(); }, { bg: '#604abd', fs: 17 });
     });
   },
   p_bag() {
     const d = S.d; this.text(20, 78, '💰 ' + d.coins + ' moedas', { c: '#ffd76a', fs: 22 });
     this.text(250, 78, '⛏ ' + PICKS[d.equip.pick].n + '   🥊 ' + GLOVES[d.equip.glove].n + '   🎣 ' + RODS[d.equip.rod].n, { fs: 15, c: '#bfe6ff', max: 500 });
     const ids = Object.keys(d.inv).sort((a, b) => (ITEMS[b] ? ITEMS[b].r : 0) - (ITEMS[a] ? ITEMS[a].r : 0)); const off = this.pager(ids.length, 8, 460);
-    if (!ids.length) this.text(W / 2, 250, 'Bolsa vazia. Minere, pesque, colete e abra baús!', { a: 'center', c: '#99a' });
+    if (!ids.length) this.text(W / 2, 250, 'Bolsa vazia. Minere, pesque, colete e abra baús!', { a: 'center', c: '#c7bee7' });
     ids.slice(off, off + 8).forEach((id, i) => { const it = ITEMS[id]; if (!it) return; const y = 104 + i * 43; const g = this.g; g.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(g, 20, y, W - 40, 38, 8); g.fill(); this.text(34, y + 19, it.n, { c: RARITY[it.r].c }); this.text(300, y + 19, 'x' + d.inv[id], {}); this.text(380, y + 19, RARITY[it.r].n, { fs: 16, c: RARITY[it.r].c, b: false }); this.text(500, y + 19, it.v ? it.v + ' 💰' : '—', { fs: 16, b: false }); if (it.k === 'food') this.btn(620, y + 3, 110, 32, 'Usar', () => S.useItem(id), { bg: '#3a9a5a', fs: 17 }); });
-    this.text(20, 478, 'Venda itens nas lojas dos NPCs.', { fs: 15, c: '#99a', b: false });
+    this.text(20, 478, 'Venda itens nas lojas dos NPCs.', { fs: 15, c: '#c7bee7', b: false });
   },
   p_quests() {
     const d = S.d; this.text(20, 76, 'Missões diárias', { c: '#ffd76a', fs: 18 }); this.text(W - 20, 76, '📅 Sequência: dia ' + (d.streak.n || 1), { a: 'right', fs: 15, c: '#bfe6ff' });
@@ -476,15 +541,15 @@ export const ui = {
     if (c) { this.bar(20, 234, 500, 34, c.p / c.n, '#a05cc8'); this.text(32, 251, c.title + '  (' + c.p + '/' + c.n + ')', { fs: 16 }); this.btn(532, 234, 150, 34, '+' + c.xp + ' XP +' + c.coins + '💰', () => S.claimContract(), { off: c.p < c.n, bg: '#e8a030', fs: 14 }); this.btn(688, 234, 60, 34, '↻', () => S.newContract(), { bg: '#8a4a4a' }); }
     else this.btn(20, 234, 728, 34, '📋 Pegar um contrato novo', () => S.newContract(), { bg: '#a05cc8', fs: 17 });
     this.text(20, 290, 'Missões de NPCs', { c: '#ffd76a', fs: 18 }); const act = Object.keys(d.q.active); const off = this.pager(act.length, 3, 458);
-    if (!act.length) this.text(20, 322, 'Nenhuma ativa. Fale com NPCs marcados com ❗', { fs: 16, c: '#99a', b: false });
-    act.slice(off, off + 3).forEach((id, i) => { const q = QUESTS[id], y = 304 + i * 48, pr = S.questProgress(id); this.bar(20, y, W - 40, 42, pr / q.goal.n, '#4a5cc8'); this.text(32, y + 13, q.title + '  (' + pr + '/' + q.goal.n + ')', { fs: 16 }); this.text(32, y + 31, q.desc, { fs: 14, b: false, c: '#dde', max: W - 70 }); });
+    if (!act.length) this.text(20, 322, 'Nenhuma ativa. Fale com NPCs marcados com ❗', { fs: 16, c: '#c7bee7', b: false });
+    act.slice(off, off + 3).forEach((id, i) => { const q = QUESTS[id], y = 304 + i * 48, pr = S.questProgress(id); this.bar(20, y, W - 40, 42, pr / q.goal.n, '#604abd'); this.text(32, y + 13, q.title + '  (' + pr + '/' + q.goal.n + ')', { fs: 16 }); this.text(32, y + 31, q.desc, { fs: 14, b: false, c: '#dde', max: W - 70 }); });
     const pts = S.perkPoints();
     [['🏆 Conquistas ' + d.ach.length + '/' + ACHIEVEMENTS.length, 'ach'], ['📖 Álbum', 'album'], ['⭐ Talentos' + (pts > 0 ? ' (' + pts + ')' : ''), 'perks'], ['🎀 Acessórios', 'accs']].forEach((b, i) => this.btn(20 + i * 132, 458, 126, 40, b[0], () => { this.page = b[1]; this.scroll = 0; }, { bg: i === 2 && pts > 0 ? '#a05cc8' : '#33355a', fs: 14 }));
   },
   p_album() {
     this.text(20, 34, '📖 Álbum de coleção', { fs: 24, c: '#ffd76a' }); this.text(20, 64, 'Cada coleção completa rende 400 moedas. Itens novos entram aqui na primeira vez que você os pega.', { fs: 14, b: false, c: '#bfe6ff', max: W - 90 });
     Object.keys(ALBUM).forEach((k, row) => { const y = 84 + row * 82, c = S.albumCount(k), g = this.g; g.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(g, 20, y, W - 40, 76, 10); g.fill(); this.text(32, y + 16, ALBUM[k] + '  ' + c[0] + '/' + c[1] + (c[0] === c[1] ? '  ✔ completa' : ''), { fs: 17, c: c[0] === c[1] ? '#ffd76a' : '#fff' });
-      let x = 32, yy = y + 40; for (const id in ITEMS) { const it = ITEMS[id]; if (it.k !== k) continue; const has = S.d.seen[id], label = has ? it.n : '???'; g.font = 'bold 14px sans-serif'; const w2 = g.measureText(label).width + 16; if (x + w2 > W - 30) { x = 32; yy += 24; } g.fillStyle = has ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.35)'; roundRect(g, x, yy - 10, w2, 21, 7); g.fill(); this.text(x + 8, yy + 1, label, { fs: 14, c: has ? RARITY[it.r].c : '#667' }); x += w2 + 6; } });
+      let x = 32, yy = y + 40; for (const id in ITEMS) { const it = ITEMS[id]; if (it.k !== k) continue; const has = S.d.seen[id], label = has ? it.n : '???'; g.font = 'bold 14px "Trebuchet MS",sans-serif'; const w2 = g.measureText(label).width + 16; if (x + w2 > W - 30) { x = 32; yy += 24; } g.fillStyle = has ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.35)'; roundRect(g, x, yy - 10, w2, 21, 7); g.fill(); this.text(x + 8, yy + 1, label, { fs: 14, c: has ? RARITY[it.r].c : '#667' }); x += w2 + 6; } });
   },
   p_perks() {
     const pts = S.perkPoints(); this.text(20, 34, '⭐ Talentos', { fs: 24, c: '#ffd76a' }); this.text(20, 64, 'Você ganha 1 ponto por nível. Pontos disponíveis: ' + pts, { fs: 16, c: pts > 0 ? '#9cf09c' : '#bfe6ff' });
@@ -494,28 +559,32 @@ export const ui = {
   p_accs() {
     this.text(20, 34, '🎀 Acessórios conquistáveis', { fs: 24, c: '#ffd76a' }); this.text(20, 64, 'Não se compram: cada um é liberado por um feito. Toque para vestir.', { fs: 15, b: false, c: '#bfe6ff' });
     ACCS.forEach((a, i) => { const x = 20 + (i % 2) * 368, y = 84 + Math.floor(i / 2) * 62, ok = S.accOk(i), on = (S.look.acc || 0) === i, v = a.s ? Math.min(a.v, a.s === 'level' ? S.d.level : S.d.stats[a.s] || 0) : 0;
-      this.btn(x, y, 360, 56, '', () => { S.look.acc = i; this._look(); }, { off: !ok, sel: on, bg: '#4a5cc8' }); this.text(x + 14, y + 18, (on ? '✔ ' : ok ? '' : '🔒 ') + a.n, { fs: 17, c: ok ? '#fff' : '#8a88a0' }); this.text(x + 14, y + 40, i === 0 ? 'Sem acessório' : a.how + (ok ? '' : '  (' + v + '/' + a.v + ')'), { fs: 13, b: false, c: ok ? '#dfe6ff' : '#8a88a0', max: 330 }); });
+      this.btn(x, y, 360, 56, '', () => { S.look.acc = i; this._look(); }, { off: !ok, sel: on, bg: '#604abd' }); this.text(x + 14, y + 18, (on ? '✔ ' : ok ? '' : '🔒 ') + a.n, { fs: 17, c: ok ? '#fff' : '#8a88a0' }); this.text(x + 14, y + 40, i === 0 ? 'Sem acessório' : a.how + (ok ? '' : '  (' + v + '/' + a.v + ')'), { fs: 13, b: false, c: ok ? '#dfe6ff' : '#8a88a0', max: 330 }); });
   },
   p_ach() {
     this.text(20, 34, '🏆 Conquistas', { fs: 24, c: '#ffd76a' }); const off = this.pager(ACHIEVEMENTS.length, 8, 460);
-    ACHIEVEMENTS.slice(off, off + 8).forEach((a0, i) => { const y = 66 + i * 48, has = S.d.ach.indexOf(a0.id) >= 0, v = S.d.stats[a0.s] || 0, a = a0.secret && !has ? Object.assign({}, a0, { n: '❓ Conquista secreta', d: '???' }) : a0; this.bar(20, y, W - 40, 42, has ? 1 : v / a.v, has ? '#8a6a20' : '#33355a'); this.text(32, y + 13, (has ? '✔ ' : '') + a.n, { fs: 17, c: has ? '#ffd76a' : '#fff' }); this.text(32, y + 31, a.d + (has ? '' : '  (' + Math.min(v, a.v) + '/' + a.v + ')'), { fs: 14, b: false, c: '#dde' }); this.text(W - 34, y + 21, '+' + a.c + ' 💰', { a: 'right', fs: 16 }); });
+    ACHIEVEMENTS.slice(off, off + 8).forEach((a0, i) => { const y = 66 + i * 48, has = S.d.ach.indexOf(a0.id) >= 0, v = S.d.stats[a0.s] || 0, a = a0.secret && !has ? Object.assign({}, a0, { n: '❓ Conquista secreta', d: '???' }) : a0; this.bar(20, y, W - 40, 42, has ? 1 : v / a.v, has ? '#8a6a20' : '#33355a'); this.text(32, y + 13, (has ? '✔ ' : '') + a.n, { fs: 17, c: has ? '#ffd76a' : '#fff' }); this.text(32, y + 31, a.d + (has ? '' : '  (' + Math.min(v, a.v) + '/' + a.v + ')'), { fs: 14, b: false, c: '#dde' }); const key='award_'+a0.id, active=S.look.skin===key;
+      if(has)this.btn(578,y+3,157,36,active?'Remover skin':'Vestir skin',()=>{
+        S.look.skin=active?'':key;this._look();
+      },{sel:active,fs:16});
+      else this.text(W - 34, y + 21, '+' + a.c + ' 💰 + skin', { a: 'right', fs: 16 }); });
   },
   p_profile() {
     const d = S.d, L = S.look; this.text(20, 80, S.name + ' — Nível ' + d.level + ' · ' + S.title(), { fs: 24 }); this.btn(560, 62, 188, 36, '✏ Mudar nome', () => this.keyboard('Seu nome', S.name, 16, (t) => { if ((/^hark/i.test(t.trim()) || /^jeny$/i.test(t.trim())) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'profile'), { bg: '#33355a', fs: 16 });
-    this.bar(20, 100, 520, 18, d.xp / S.xpNeed(), '#6a9cff'); this.text(552, 109, d.xp + '/' + S.xpNeed() + ' XP', { fs: 15 });
+    this.bar(20, 100, 520, 18, d.xp / S.xpNeed(), '#67e2ff'); this.text(552, 109, d.xp + '/' + S.xpNeed() + ' XP', { fs: 15 });
     this.text(20, 136, 'Profissão: ' + (d.prof ? PROFS[d.prof].icon + ' ' + PROFS[d.prof].n : 'nenhuma (fale com o Mestre Ofício na Vila)') + '   |   Código de amigo: ' + (net.friendCode || '—'), { fs: 15, c: '#bfe6ff', max: W - 40 });
     const sw = (y, label, list, key) => { this.text(20, y + 17, label, { fs: 16 }); list.forEach((c, i) => { const x = 130 + i * 50; const g = this.g; if (L[key] === c) { g.fillStyle = '#fff'; roundRect(g, x - 3, y - 3, 46, 40, 9); g.fill(); } g.fillStyle = c; roundRect(g, x, y, 40, 34, 7); g.fill(); this.widgets.push({ x, y, w: 40, h: 34, cb: () => { L[key] = c; this._look(); } }); }); };
     sw(160, 'Pelagem', FUR_COLORS, 'fur'); sw(204, 'Detalhe', FUR_COLORS, 'fur2'); sw(248, 'Olhos', EYE_COLORS, 'eyes');
     this.text(20, 309, 'Padrão', { fs: 16 }); PATTERNS.forEach((p, i) => this.btn(130 + i * 103, 292, 98, 34, p, () => { L.pattern = i; this._look(); }, { sel: L.pattern === i, fs: 15, bg: '#33355a' }));
     this.text(20, 353, 'Chapéu', { fs: 16 }); d.hats.slice(0, 10).forEach((h, i) => this.btn(130 + (i % 5) * 124, 336 + Math.floor(i / 5) * 40, 119, 34, HATS[h], () => { L.hat = h; this._look(); }, { sel: L.hat === h, fs: 14, bg: '#33355a' }));
     this.text(20, 429, 'Modelo do gato', { fs: 16 });
-    CAT_MODEL_STYLES.forEach((style, i) => this.btn(174 + i * 177, 411, 167, 36, style.name, () => { L.modelStyle = style.id; this._look(); }, { sel: L.modelStyle === style.id, bg: '#33355a', fs: 16 }));
+    CAT_MODEL_STYLES.forEach((style, i) => this.btn(174 + i * 142, 411, 136, 36, style.name, () => { L.modelStyle = style.id; this._look(); }, { sel: L.modelStyle === style.id, bg: '#33355a', fs: 16 }));
     const s = d.stats; this.text(20, 475, 'Minérios ' + (s.mine || 0) + ' · Golpes ' + (s.hit || 0) + ' · Vitórias ' + (s.ko || 0) + ' · Peixes ' + (s.fish || 0) + ' · Baús ' + (s.chest || 0) + ' · Segredos ' + d.secrets.length, { fs: 15, c: '#9cf09c' });
   },
-  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
+  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
   p_emotes() {
     this.text(20, 80, 'Emotes e gestos — os outros jogadores veem a animação', { c: '#bfe6ff', fs: 18 });
-    EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 74, 220, 64, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#4a5cc8' }));
+    EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 74, 220, 64, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#604abd' }));
     this.text(20, 410, 'Carinho: passe a pata devagar na cabeça de outro gato (fora da zona de luta).', { fs: 16, b: false }); this.text(20, 436, 'Sentado/dormindo: aperte o gatilho para levantar.', { fs: 16, b: false });
   },
   p_config() {
@@ -529,8 +598,8 @@ export const ui = {
     const inf = G.renderer.info.render; this.bar(20, 156, 728, 20, perf.load / 1.5, perf.load > 1.15 ? '#e05050' : perf.load > 0.95 ? '#e8a030' : '#3a9a5a');
     this.text(20, 196, 'FPS ' + perf.fps.toFixed(0) + '  ·  ' + perf.ms.toFixed(1) + ' ms/quadro  ·  carga ' + Math.round(perf.load * 100) + '%  ·  nível de qualidade ' + perf.level + '/3  ·  ' + perf.status, { fs: 16 });
     this.text(20, 222, 'Resolução ' + Math.round(perf.scale * 100) + '%  ·  visão ' + perf.drawDist + ' m  ·  draw calls ' + inf.calls + '  ·  triângulos ' + inf.triangles + (perf.heapMB ? '  ·  memória JS ' + perf.heapMB + ' MB' : ''), { fs: 16 });
-    this.text(20, 246, 'Sem sensor térmico no navegador: a carga é estimada pelo tempo de quadro.', { fs: 14, c: '#99a', b: false });
-    this.text(20, 290, 'Volume', {}); this.btn(120, 272, 50, 38, '−', () => { setVolume(clamp(audioVolume - 0.2, 0, 1)); store.set('vol', audioVolume); }); this.bar(180, 282, 200, 18, audioVolume, '#6a9cff'); this.btn(390, 272, 50, 38, '+', () => { setVolume(clamp(audioVolume + 0.2, 0, 1)); store.set('vol', audioVolume); play('confirm', 0.6); });
+    this.text(20, 246, 'Sem sensor térmico no navegador: a carga é estimada pelo tempo de quadro.', { fs: 14, c: '#c7bee7', b: false });
+    this.text(20, 290, 'Volume', {}); this.btn(120, 272, 50, 38, '−', () => { setVolume(clamp(audioVolume - 0.2, 0, 1)); store.set('vol', audioVolume); }); this.bar(180, 282, 200, 18, audioVolume, '#67e2ff'); this.btn(390, 272, 50, 38, '+', () => { setVolume(clamp(audioVolume + 0.2, 0, 1)); store.set('vol', audioVolume); play('confirm', 0.6); });
     this.btn(20, 380, 230, 40, '🎵 Música: ' + (music.on ? 'SIM' : 'NÃO'), () => music.setOn(!music.on), { bg: music.on ? '#3a9a5a' : '#8a4a4a', fs: 16 });
     if (self.RVcard && self.RVcard.on) this.btn(480, 272, 268, 38, '🧭 Recentralizar', () => this.player.recenter(), { bg: '#33355a', fs: 15 }); else
     this.btn(480, 272, 268, 38, 'Controle na mão: ' + (this.player.side > 0 ? 'direita' : 'esquerda'), () => { this.player.side *= -1; store.set('side', this.player.side); }, { bg: '#33355a', fs: 16 });
@@ -541,7 +610,7 @@ export const ui = {
     this.btn(266, 380, 300, 40, '✋ Mãos pela câmera: ' + (hands.loading ? '...' : hands.on ? 'SIM' : 'NÃO'), () => { if (hands.on) hands.stop(); else hands.start(); }, { bg: hands.on ? '#3a9a5a' : '#33355a', fs: 15, off: hands.loading });
     if (self.RVcard && self.RVcard.on) { this.btn(574, 380, 174, 40, 'Sair do VR Box', () => { self.RVcard.exit(); this.hide(); }, { bg: '#b04050', fs: 15 }); }
     this.text(20, 428, 'Mãos: ' + hands.status + (hands.on ? ' (' + hands.fps.toFixed(0) + ' Hz)' : '') + '  ·  Gamepad/Joy-Con: ' + (this.player.gpFound ? 'conectado' : 'não detectado (aperte um botão)'), { fs: 13, c: '#bfe6ff', b: false, max: W - 40 });
-    this.text(20, 440, 'RoleVRGO v' + VERSION + '  ·  Assets: Kenney.nl (CC0)  ·  Multiplayer: Supabase Realtime', { fs: 14, c: '#99a', b: false }); this.text(20, 460, 'Criado por hark  ·  Programado com Claude (Anthropic) 🤖💛', { fs: 14, c: '#c8b8ff', b: false });
+    this.text(20, 440, 'RoleVRGO v' + VERSION + '  ·  Assets: Kenney.nl (CC0)  ·  Multiplayer: Supabase Realtime', { fs: 14, c: '#c7bee7', b: false }); this.text(20, 460, 'Criado por hark  ·  Programado com Claude (Anthropic) 🤖💛', { fs: 14, c: '#c8b8ff', b: false });
     this.text(20, 466, 'ID temporário deste aparelho: ' + (net.id ? net.id.slice(0, 8) : '—') + '  ·  ' + (net.online ? 'conectado' : 'OFFLINE (jogo solo, sem salvar na nuvem)'), { fs: 15, c: net.online ? '#9cf09c' : '#ff9a8a', b: false });
   },
   p_news() {
@@ -596,7 +665,7 @@ export const ui = {
     this.btn(270, 142, 250, 36, 'Mapas públicos', () => { this.roomPublicMaps = true; this.scroll = 0; this._loadRooms(); }, { sel: this.roomPublicMaps, bg: '#33355a', fs: 17 });
     if (this.roomPublicMaps) {
       const maps = this.publicMaps || [], mapCounts = net.publicMapCounts(), first = this.pager(maps.length, 5, 458);
-      if (!maps.length) this.text(20, 206, this.mapsUnavailable ? 'Não foi possível carregar os mapas públicos.' : this.publicMaps ? 'Nenhum mapa público disponível.' : 'Carregando mapas públicos...', { c: '#99a' });
+      if (!maps.length) this.text(20, 206, this.mapsUnavailable ? 'Não foi possível carregar os mapas públicos.' : this.publicMaps ? 'Nenhum mapa público disponível.' : 'Carregando mapas públicos...', { c: '#c7bee7' });
       maps.slice(first, first + 5).forEach((m, i) => {
         const y = 188 + i * 49;
         const here = G.room === PUBLIC_MAP_ROOM.code && G.mapId === 'custom' && maker.id === m.id;
@@ -606,7 +675,7 @@ export const ui = {
       });
     } else {
       const counts = net.roomCounts(), rooms = this.rooms || [], off = this.pager(rooms.length, 5, 458);
-      if (!this.rooms) this.text(20, 206, 'Carregando salas...', { c: '#99a' });
+      if (!this.rooms) this.text(20, 206, 'Carregando salas...', { c: '#c7bee7' });
       rooms.slice(off, off + 5).forEach((r, i) => { const y = 188 + i * 49; this.btn(20, y, 500, 43, (r.permanent ? '★ ' : '') + r.name + '   —   ' + (counts[r.code] || 0) + ' online', () => this._join(r.code, r.name, true), { sel: r.code === G.room, off: r.code === G.room, bg: '#33355a', fs: 17 }); });
     }
     this.btn(540, 142, 208, 40, '+ Sala pública', () => this._create(true), { bg: '#3a9a5a', fs: 17 }); this.btn(540, 188, 208, 40, '+ Sala privada', () => this._create(false), { bg: '#3a9a5a', fs: 17 });
@@ -616,7 +685,7 @@ export const ui = {
   _create(pub) { this.keyboard('Nome da sala ' + (pub ? 'pública' : 'privada'), 'Sala de ' + S.name, 24, (t) => { net.rpc('rv_room_create', { p_name: t, p_public: pub }).then((r) => { this._join(r.code, r.name, r.is_public); if (!pub) S.toast('Código da sala privada: ' + r.code, '#ffd76a'); this._loadRooms(); }).catch(() => S.toast('Não foi possível criar a sala', '#ff9a8a')); }, 'social'); },
   s_players() {
     const list = Array.from(G.remotes.values()); this.text(20, 122, 'Jogadores reais neste mapa e sala: ' + (list.length + 1), { fs: 17, c: '#bfe6ff' }); const off = this.pager(list.length, 7, 458);
-    if (!list.length) this.text(20, 170, 'Só você por aqui agora. Convide amigos com o código da sala!', { fs: 17, c: '#99a', b: false });
+    if (!list.length) this.text(20, 170, 'Só você por aqui agora. Convide amigos com o código da sala!', { fs: 17, c: '#c7bee7', b: false });
     list.slice(off, off + 7).forEach((r, i) => { const y = 142 + i * 44, fr = G.friends.find((f) => f.id === r.id); this.text(24, y + 19, r.meta.name + '  (Nv ' + (r.meta.level || 1) + ')', { c: r.av.tagColor, max: 226 }); this.btn(254, y, 70, 36, '🏠', () => this._visit(r.id, r.meta.name), { bg: '#3a6a8a', fs: 16 });
       const mu = G.muted(r.id); this.btn(662, y, 86, 36, mu ? '🔈 Ouvir' : '🔇 Mudo', () => { const muted = G.toggleMute(r.id); S.toast(muted ? r.meta.name + ' silenciado' : r.meta.name + ' pode falar com você de novo', '#bfe6ff'); }, { bg: mu ? '#8a4a4a' : '#2a2c4a', fs: 13 });
       this.btn(330, y, 150, 36, fr ? (fr.status === 'accepted' ? '✔ Amigo' : fr.status === 'incoming' ? 'Aceitar amizade' : 'Pedido enviado') : '+ Amigo', () => { if (fr && fr.status === 'incoming') net.rpc('rv_friend_accept', { p_other: r.id }).then(() => { net.sendTo(r.id, { k: 'faccept' }); G.refreshFriends(); }); else if (r.meta.fc) net.rpc('rv_friend_add', { p_code: r.meta.fc }).then((x) => { if (x.ok) { net.sendTo(r.id, { k: x.status === 'accepted' ? 'faccept' : 'friend' }); S.toast(x.status === 'accepted' ? 'Agora vocês são amigos!' : 'Pedido de amizade enviado', '#9cf09c'); G.refreshFriends(); } }); }, { off: !!fr && fr.status !== 'incoming', bg: '#3a9a5a', fs: 16 });
@@ -624,26 +693,26 @@ export const ui = {
   },
   s_friends() {
     this.text(20, 122, 'Seu código de amigo: ' + net.friendCode, { fs: 18, c: '#ffd76a' }); this.btn(480, 104, 268, 36, '+ Adicionar por código', () => this.keyboard('Código do amigo', '', 6, (t) => { net.rpc('rv_friend_add', { p_code: t }).then((x) => { if (x.ok) { net.sendTo(x.id, { k: x.status === 'accepted' ? 'faccept' : 'friend' }); S.toast('Pedido enviado para ' + x.name, '#9cf09c'); G.refreshFriends(); } else S.toast('Código não encontrado', '#ff9a8a'); }).catch(() => S.toast('Erro ao adicionar', '#ff9a8a')); }, 'social'), { bg: '#3a9a5a', fs: 16 });
-    const list = G.friends; const off = this.pager(list.length, 6, 458); if (!list.length) this.text(20, 180, 'Nenhum amigo ainda. Troque códigos ou adicione pela aba Jogadores.', { fs: 17, c: '#99a', b: false });
-    list.slice(off, off + 6).forEach((f, i) => { const y = 150 + i * 50, w = net.whereIs(f.id); this.text(24, y + 12, f.name + '  (Nv ' + f.level + ')', { c: f.status === 'accepted' ? '#9cf09c' : '#fff', max: 290 }); if (f.status === 'accepted') this.btn(318, y + 4, 56, 36, '🏠', () => this._visit(f.id, f.name), { bg: '#3a6a8a', fs: 16 }); this.text(24, y + 32, f.status === 'incoming' ? 'quer ser seu amigo' : f.status === 'outgoing' ? 'pedido pendente' : w ? '● online' + (w.r ? ' — ' + (MAPS[w.m] ? MAPS[w.m].name : '') : ' — sala privada') : '○ offline', { fs: 14, b: false, c: w ? '#9cf09c' : '#99a' });
+    const list = G.friends; const off = this.pager(list.length, 6, 458); if (!list.length) this.text(20, 180, 'Nenhum amigo ainda. Troque códigos ou adicione pela aba Jogadores.', { fs: 17, c: '#c7bee7', b: false });
+    list.slice(off, off + 6).forEach((f, i) => { const y = 150 + i * 50, w = net.whereIs(f.id); this.text(24, y + 12, f.name + '  (Nv ' + f.level + ')', { c: f.status === 'accepted' ? '#9cf09c' : '#fff', max: 290 }); if (f.status === 'accepted') this.btn(318, y + 4, 56, 36, '🏠', () => this._visit(f.id, f.name), { bg: '#3a6a8a', fs: 16 }); this.text(24, y + 32, f.status === 'incoming' ? 'quer ser seu amigo' : f.status === 'outgoing' ? 'pedido pendente' : w ? '● online' + (w.r ? ' — ' + (MAPS[w.m] ? MAPS[w.m].name : '') : ' — sala privada') : '○ offline', { fs: 14, b: false, c: w ? '#9cf09c' : '#c7bee7' });
       if (f.status === 'incoming') this.btn(380, y + 4, 120, 36, 'Aceitar', () => net.rpc('rv_friend_accept', { p_other: f.id }).then(() => { net.sendTo(f.id, { k: 'faccept' }); G.refreshFriends(); }), { bg: '#3a9a5a', fs: 16 });
-      else if (f.status === 'accepted' && w && w.r) this.btn(380, y + 4, 120, 36, 'Ir até lá', () => { this.hide(); this._join(w.r, 'Sala ' + w.r, true); if (w.m && w.m !== G.mapId) { this._goMap(w.m); } }, { bg: '#4a5cc8', fs: 16 });
+      else if (f.status === 'accepted' && w && w.r) this.btn(380, y + 4, 120, 36, 'Ir até lá', () => { this.hide(); this._join(w.r, 'Sala ' + w.r, true); if (w.m && w.m !== G.mapId) { this._goMap(w.m); } }, { bg: '#604abd', fs: 16 });
       if (f.status === 'accepted' && w) this.btn(510, y + 4, 110, 36, '✉ Msg', () => this.keyboard('Mensagem para ' + f.name, '', 60, (t) => { net.sendTo(f.id, { k: 'dm', x: t }); G._log('[para ' + f.name + ']', t); }, 'social'), { bg: '#33355a', fs: 16 });
       this.btn(630, y + 4, 118, 36, 'Remover', () => net.rpc('rv_friend_remove', { p_other: f.id }).then(() => G.refreshFriends()), { bg: '#8a4a4a', fs: 16 }); });
   },
   _newParty() { const c = Math.random().toString(36).slice(2, 7).toUpperCase(); net.joinParty(c); S.d.party = c; S.touch(); G.pushMeta(); },
   s_party() {
     if (G.invite) { this.text(20, 122, G.invite.name + ' convidou você para um grupo', { c: '#8fd0ff', fs: 18 }); this.btn(480, 104, 130, 36, 'Aceitar', () => { net.joinParty(G.invite.code); S.d.party = G.invite.code; S.touch(); G.invite = null; G.pushMeta(); }, { bg: '#3a9a5a', fs: 16 }); this.btn(618, 104, 130, 36, 'Recusar', () => { G.invite = null; }, { bg: '#8a4a4a', fs: 16 }); }
-    if (!net.partyCode) { this.text(20, 170, 'Você não está em um grupo.', { c: '#99a' }); this.btn(20, 200, 230, 44, '+ Criar grupo', () => this._newParty(), { bg: '#3a9a5a' }); this.btn(266, 200, 260, 44, '🔑 Entrar por código', () => this.keyboard('Código do grupo', '', 5, (t) => { net.joinParty(t); S.d.party = t.toUpperCase(); S.touch(); G.pushMeta(); }, 'social'), { bg: '#33355a' }); this.text(20, 280, 'Grupos têm chat próprio, nomes em azul e você vê onde cada membro está.', { fs: 16, b: false, c: '#bfe6ff' }); return; }
+    if (!net.partyCode) { this.text(20, 170, 'Você não está em um grupo.', { c: '#c7bee7' }); this.btn(20, 200, 230, 44, '+ Criar grupo', () => this._newParty(), { bg: '#3a9a5a' }); this.btn(266, 200, 260, 44, '🔑 Entrar por código', () => this.keyboard('Código do grupo', '', 5, (t) => { net.joinParty(t); S.d.party = t.toUpperCase(); S.touch(); G.pushMeta(); }, 'social'), { bg: '#33355a' }); this.text(20, 280, 'Grupos têm chat próprio, nomes em azul e você vê onde cada membro está.', { fs: 16, b: false, c: '#bfe6ff' }); return; }
     this.text(20, 160, 'Grupo ' + net.partyCode + ' — ' + net.partyMembers.length + ' membro(s)', { c: '#8fd0ff' }); this.btn(588, 142, 160, 36, 'Sair do grupo', () => { net.leaveParty(); S.d.party = ''; S.touch(); G.pushMeta(); }, { bg: '#8a4a4a', fs: 16 });
-    net.partyMembers.slice(0, 6).forEach((m, i) => { const y = 190 + i * 42; this.text(24, y + 18, (m.id === net.id ? '★ ' : '') + (m.n || 'Gato') + '  (Nv ' + (m.l || 1) + ')', { max: 300 }); this.text(340, y + 18, (MAPS[m.m] ? MAPS[m.m].name : '?') + ' — sala ' + (m.r || '?'), { fs: 15, b: false, c: '#bfe6ff', max: 250 }); if (m.id !== net.id && m.r) this.btn(608, y, 140, 36, 'Ir até lá', () => { this.hide(); net.roomGet(m.r).then((r) => { if (r) this._join(r.code, r.name, r.is_public); if (m.m && m.m !== G.mapId) { this._goMap(m.m); } }); }, { bg: '#4a5cc8', fs: 16 }); });
+    net.partyMembers.slice(0, 6).forEach((m, i) => { const y = 190 + i * 42; this.text(24, y + 18, (m.id === net.id ? '★ ' : '') + (m.n || 'Gato') + '  (Nv ' + (m.l || 1) + ')', { max: 300 }); this.text(340, y + 18, (MAPS[m.m] ? MAPS[m.m].name : '?') + ' — sala ' + (m.r || '?'), { fs: 15, b: false, c: '#bfe6ff', max: 250 }); if (m.id !== net.id && m.r) this.btn(608, y, 140, 36, 'Ir até lá', () => { this.hide(); net.roomGet(m.r).then((r) => { if (r) this._join(r.code, r.name, r.is_public); if (m.m && m.m !== G.mapId) { this._goMap(m.m); } }); }, { bg: '#604abd', fs: 16 }); });
     this.btn(20, 452, 300, 40, '💬 Falar no grupo', () => this.keyboard('Mensagem para o grupo', '', 60, (t) => { net.partySay(t); G._log('[grupo] ' + S.name, t); }, 'social'), { bg: '#33355a', fs: 17 });
   },
   s_chat() {
-    const log = G.chatLog.slice(-6); if (!log.length) this.text(20, 130, 'Nenhuma mensagem ainda.', { c: '#99a' });
+    const log = G.chatLog.slice(-6); if (!log.length) this.text(20, 130, 'Nenhuma mensagem ainda.', { c: '#c7bee7' });
     log.forEach((m, i) => { this.text(20, 122 + i * 24, m.who + ':', { fs: 16, c: '#ffd76a', max: 170 }); this.text(196, 122 + i * 24, m.text, { fs: 16, b: false, max: 550 }); });
     QUICK_CHAT.forEach((q, i) => this.btn(20 + (i % 4) * 184, 280 + Math.floor(i / 4) * 44, 178, 38, q, () => { G.say(q); }, { bg: '#33355a', fs: 16 }));
-    this.btn(20, 420, 360, 44, '⌨ Escrever mensagem', () => this.keyboard('Mensagem para a sala', '', 60, (t) => G.say(t), 'social'), { bg: '#4a5cc8' });
+    this.btn(20, 420, 360, 44, '⌨ Escrever mensagem', () => this.keyboard('Mensagem para a sala', '', 60, (t) => G.say(t), 'social'), { bg: '#604abd' });
   },
   // ---------- Painel de admin ----------
   p_admin() {
@@ -673,15 +742,15 @@ export const ui = {
       this.text(20, 318, 'Bichos (aparecem perto de você, para todos do mapa):', { fs: 14, b: false, c: '#dde' });
       Object.keys(ENEMIES).forEach((k, i) => this.btn(20 + i * 80, 330, 76, 40, (a.boss ? '👑 ' : '') + (a.boss ? BOSS_NAMES[k] : ENEMIES[k].n), () => done(admin.send('spawn', 'map:' + mk, { type: k, boss: a.boss, n: a.boss ? 1 : Math.min(8, a.qty), x: P.pos.x - Math.sin(P.headYaw) * 6, z: P.pos.z - Math.cos(P.headYaw) * 6 })), { bg: '#6a3a8a', fs: 13 }));
       this.btn(500, 330, 248, 40, a.boss ? '👑 Chefes: SIM' : '👑 Chefes: NÃO', () => { a.boss = !a.boss; }, { bg: a.boss ? '#8a6a10' : '#33355a', fs: 15 });
-      this.text(20, 392, 'Quantidade de bichos = quantidade escolhida acima (máx. 8). Chefe = 1 por vez.', { fs: 13, b: false, c: '#99a' });
+      this.text(20, 392, 'Quantidade de bichos = quantidade escolhida acima (máx. 8). Chefe = 1 por vez.', { fs: 13, b: false, c: '#c7bee7' });
     } else if (a.sub === 'fx') {
       T(108); D(152, 20);
-      EFFECTS.forEach((e, i) => this.btn(20 + (i % 3) * 245, 200 + Math.floor(i / 3) * 46, 239, 40, e[1], () => { if (a.tgt === 'me') { admin.selfEffect(e[0], a.dur); if (e[0] === 'heal') emit('adminHeal'); if (e[0] === 'confetti') emit('confetti'); } else done(admin.send('effect', target(), { fx: e[0] }, a.dur)); }, { bg: '#4a5cc8', fs: 15 }));
-      this.text(20, 400, 'Voar: gatilho/WASD movem, Espaço sobe, C desce. Os efeitos somem sozinhos no fim da duração.', { fs: 13, b: false, c: '#99a', max: W - 40 });
+      EFFECTS.forEach((e, i) => this.btn(20 + (i % 3) * 245, 200 + Math.floor(i / 3) * 46, 239, 40, e[1], () => { if (a.tgt === 'me') { admin.selfEffect(e[0], a.dur); if (e[0] === 'heal') emit('adminHeal'); if (e[0] === 'confetti') emit('confetti'); } else done(admin.send('effect', target(), { fx: e[0] }, a.dur)); }, { bg: '#604abd', fs: 15 }));
+      this.text(20, 400, 'Voar: gatilho/WASD movem, Espaço sobe, C desce. Os efeitos somem sozinhos no fim da duração.', { fs: 13, b: false, c: '#c7bee7', max: W - 40 });
       this.btn(20, 418, 240, 36, '⏹ Tirar efeitos de mim', () => { admin.effects = {}; }, { bg: '#8a4a4a', fs: 15 });
     } else if (a.sub === 'ev') {
-      D(108, 20); this.text(420, 126, 'Eventos valem para todos, em todos os mapas.', { fs: 13, b: false, c: '#99a' });
-      EVENTS_ADM.forEach((e, i) => { const y = 152 + Math.floor(i / 2) * 64, x = 20 + (i % 2) * 368, on = admin.eventOn(e[0]); this.btn(x, y, 360, 58, '', () => done(admin.send('event', 'all', { ev: e[0] }, a.dur)), { bg: on ? '#8a6a10' : '#4a5cc8', sel: on }); this.text(x + 14, y + 20, e[1] + (on ? '  (ativo)' : ''), { fs: 18 }); this.text(x + 14, y + 42, e[2], { fs: 13, b: false, c: '#dfe6ff', max: 330 }); });
+      D(108, 20); this.text(420, 126, 'Eventos valem para todos, em todos os mapas.', { fs: 13, b: false, c: '#c7bee7' });
+      EVENTS_ADM.forEach((e, i) => { const y = 152 + Math.floor(i / 2) * 64, x = 20 + (i % 2) * 368, on = admin.eventOn(e[0]); this.btn(x, y, 360, 58, '', () => done(admin.send('event', 'all', { ev: e[0] }, a.dur)), { bg: on ? '#8a6a10' : '#604abd', sel: on }); this.text(x + 14, y + 20, e[1] + (on ? '  (ativo)' : ''), { fs: 18 }); this.text(x + 14, y + 42, e[2], { fs: 13, b: false, c: '#dfe6ff', max: 330 }); });
       this.btn(20, 412, 360, 40, '⏹ Encerrar evento e efeitos de todos', () => done(admin.send('stop', 'all', {}, 1)), { bg: '#8a4a4a', fs: 15 });
     } else if (a.sub === 'pl') {
       const list = Array.from(G.remotes.values()); this.text(20, 118, 'Neste mapa (' + list.length + '):', { fs: 15, c: '#ffd76a' }); const P = this.player;
@@ -693,7 +762,7 @@ export const ui = {
         this.btn(652, y, 96, 36, '🚪 Vila', () => done(admin.send('kick', 'p:' + r.id, {})), { bg: '#8a4a4a', fs: 14 }); });
       const lob = Object.keys(net.lobbyState).filter((k) => k !== net.id).map((k) => Object.assign({ id: k }, net.lobbyState[k][0])); this.text(20, 368, 'Online em outros lugares (' + lob.length + '):', { fs: 15, c: '#ffd76a' });
       lob.slice(0, 2).forEach((p, i) => { const y = 380 + i * 40; this.text(24, y + 16, (p.n || 'Gato') + ' — ' + (MAPS[p.m] ? MAPS[p.m].name : p.m || '?'), { fs: 14, max: 380 }); if (p.m) this.btn(420, y, 150, 34, '➡ Ir para o mapa', () => { this.hide(); this._goMap(p.m); }, { bg: '#33355a', fs: 13 }); this.btn(672, y, 76, 34, '⛔ Banir', () => this._ban(p.id, p.n || 'Gato'), { bg: '#b04050', fs: 13 }); this.btn(578, y, 90, 34, '⬅ Puxar', () => done(admin.send('tp', 'p:' + p.id, { map: mk, x: P.pos.x + 1, y: P.pos.y, z: P.pos.z + 1 })), { bg: '#33355a', fs: 13 }); });
-      this.text(20, 470, '"Vila" e "Puxar" dependem do jogo do jogador obedecer. O ⛔ Banir vale no servidor.', { fs: 12, b: false, c: '#99a', max: W - 40 });
+      this.text(20, 470, '"Vila" e "Puxar" dependem do jogo do jogador obedecer. O ⛔ Banir vale no servidor.', { fs: 12, b: false, c: '#c7bee7', max: W - 40 });
     } else if (a.sub === 'rep') {
       const L = admin.reports; if (!L) { this.text(20, 140, 'Carregando denúncias…', { c: '#bfe6ff' }); if (!this._repAsk) { this._repAsk = 1; admin.loadReports(); } return; } this._repAsk = 0;
       this.btn(600, 104, 148, 32, '↻ Atualizar', () => admin.loadReports(), { bg: '#33355a', fs: 14 }); this.text(20, 120, L.length ? L.length + ' denúncia(s) aberta(s)' : 'Nenhuma denúncia aberta. 🎉', { fs: 16, c: '#ffd76a' });
@@ -705,7 +774,7 @@ export const ui = {
     } else if (a.sub === 'ban') {
       const L = admin.bans; if (!L) { this.text(20, 140, 'Carregando…', { c: '#bfe6ff' }); if (!this._banAsk) { this._banAsk = 1; admin.loadBans(); } return; } this._banAsk = 0;
       this.text(20, 120, L.length ? L.length + ' jogador(es) banido(s)' : 'Ninguém banido agora.', { fs: 16, c: '#ffd76a' });
-      const off = this.pager(L.length, 6, 470); L.slice(off, off + 6).forEach((b, i) => { const y = 140 + i * 52; this.text(24, y + 14, '⛔ ' + b.name + '  —  ' + (b.reason || 'sem motivo'), { fs: 15, max: 520 }); this.text(24, y + 36, (b.until ? 'até ' + new Date(b.until).toLocaleString() : 'permanente') + ' · por ' + b.by_name, { fs: 12, b: false, c: '#99a', max: 520 });
+      const off = this.pager(L.length, 6, 470); L.slice(off, off + 6).forEach((b, i) => { const y = 140 + i * 52; this.text(24, y + 14, '⛔ ' + b.name + '  —  ' + (b.reason || 'sem motivo'), { fs: 15, max: 520 }); this.text(24, y + 36, (b.until ? 'até ' + new Date(b.until).toLocaleString() : 'permanente') + ' · por ' + b.by_name, { fs: 12, b: false, c: '#c7bee7', max: 520 });
         this.btn(600, y + 4, 148, 40, '✅ Desbanir', () => admin.unban(b.id).then((e) => S.toast(e || '✅ ' + b.name + ' desbanido', e ? '#ff9a8a' : '#9cf09c')), { bg: '#3a9a5a', fs: 15 }); });
     }
   },
@@ -718,7 +787,7 @@ export const ui = {
     this.btn(20, 310, 360, 50, R.details ? '✏ Detalhes: ' + R.details : '✏ Escrever detalhes (opcional)', () => this.keyboard('Detalhes da denúncia', R.details || '', 120, (t) => { R.details = t; this.show('report'); }, 'report'), { bg: '#33355a', fs: 15 });
     this.btn(388, 310, 360, 50, '🚩 Enviar denúncia', () => { if (!R.reason) { this.msg = 'Escolha um motivo'; return; } const chat = G.chatLog.filter((m) => m.who === R.name).slice(-6).map((m) => String(m.text).slice(0, 80));
       admin.report(R.id, R.reason, R.details || '', G.def.netKey || G.mapId, chat).then((e) => { S.toast(e || '🚩 Denúncia enviada. Obrigado por ajudar!', e ? '#ff9a8a' : '#9cf09c'); }); this.show('social'); }, { off: !R.reason, bg: '#b04050', fs: 18 });
-    this.text(20, 392, 'Se alguém te incomodar, você também pode silenciar (🔇) em Social > Jogadores.', { fs: 14, b: false, c: '#99a', max: W - 40 });
+    this.text(20, 392, 'Se alguém te incomodar, você também pode silenciar (🔇) em Social > Jogadores.', { fs: 14, b: false, c: '#c7bee7', max: W - 40 });
     this.btn(20, 440, 200, 44, '◀ Voltar', () => this.show('social'), { bg: '#33355a' });
   },
   _ban(id, name) { this.banT = { id, name, mins: 1440, reason: 'Xingamento' }; this.show('banpick'); },
@@ -742,16 +811,16 @@ export const ui = {
     if (k.sub === 'com') {
       this.btn(20, 106, 200, 34, k.sort === 'new' ? 'Ordem: mais novos' : 'Ordem: populares', () => { k.sort = k.sort === 'new' ? 'top' : 'new'; k.list = null; this._mkLoad(); }, { bg: '#33355a', fs: 15 });
       this.btn(228, 106, 220, 34, '🔑 Abrir por código', () => this.keyboard('Código do mapa', '', 6, (t) => this._mkOpen(t.toUpperCase(), false), 'maker'), { bg: '#33355a', fs: 15 });
-      if (k.err) this.wrap(20, 170, k.err, W - 40, 22, { fs: 16, c: '#ff9a8a', b: false }); else if (!k.list) this.text(20, 170, 'Carregando...', { c: '#99a' }); else if (!k.list.length) this.text(20, 170, 'Nenhum mapa publicado ainda. Seja o primeiro: Meus mapas > Novo mapa.', { fs: 16, c: '#99a', b: false });
+      if (k.err) this.wrap(20, 170, k.err, W - 40, 22, { fs: 16, c: '#ff9a8a', b: false }); else if (!k.list) this.text(20, 170, 'Carregando...', { c: '#c7bee7' }); else if (!k.list.length) this.text(20, 170, 'Nenhum mapa publicado ainda. Seja o primeiro: Meus mapas > Novo mapa.', { fs: 16, c: '#c7bee7', b: false });
       const L = k.list || [], off = this.pager(L.length, 6, 458);
       L.slice(off, off + 6).forEach((m, i) => { const y = 148 + i * 51, g = this.g; g.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(g, 20, y, W - 40, 46, 8); g.fill(); this.text(32, y + 14, m.name, { fs: 17, max: 380 }); this.text(32, y + 34, 'por ' + m.author + '  ·  ▶ ' + m.plays + '  ·  ♥ ' + m.likes + '  ·  ' + m.objects + ' objetos  ·  código ' + m.id, { fs: 13, b: false, c: '#bfe6ff', max: 470 });
         this.btn(W - 250, y + 5, 130, 36, '▶ Jogar', () => this._mkOpen(m.id, false), { bg: '#3a9a5a', fs: 16 }); this.btn(W - 112, y + 5, 82, 36, '♥', () => { maker.like(m.id).then((r) => { m.likes = r.likes; this.dirty = true; }).catch(() => {}); }, { bg: '#b04070', fs: 18 }); });
     } else if (k.sub === 'mine') {
       this.btn(20, 106, 200, 36, '＋ Novo mapa', () => this.keyboard('Nome do mapa', 'Mapa de ' + S.name, 28, (t) => { maker.open(G, maker.blank(t), null, true, true); this.hide(); S.toast('Modo edição: aponte e aperte o gatilho para colocar. Menu > Criar para opções.', '#9cf09c'); }, 'maker'), { bg: '#3a9a5a', fs: 17 });
-      const d = maker.draft(); if (d && d.map) this.btn(228, 106, 300, 36, '✎ Continuar rascunho: ' + d.map.name, () => { maker.open(G, d.map, d.id, true, true); this.hide(); }, { bg: '#4a5cc8', fs: 15 });
-      const L = k.mine || [], off = this.pager(L.length, 6, 458); if (net.online && !L.length) this.text(20, 180, k.err || 'Você ainda não salvou nenhum mapa no servidor.', { fs: 16, c: '#99a', b: false, max: W - 40 });
+      const d = maker.draft(); if (d && d.map) this.btn(228, 106, 300, 36, '✎ Continuar rascunho: ' + d.map.name, () => { maker.open(G, d.map, d.id, true, true); this.hide(); }, { bg: '#604abd', fs: 15 });
+      const L = k.mine || [], off = this.pager(L.length, 6, 458); if (net.online && !L.length) this.text(20, 180, k.err || 'Você ainda não salvou nenhum mapa no servidor.', { fs: 16, c: '#c7bee7', b: false, max: W - 40 });
       L.slice(off, off + 6).forEach((m, i) => { const y = 150 + i * 51, g = this.g; g.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(g, 20, y, W - 40, 46, 8); g.fill(); this.text(32, y + 14, m.name, { fs: 17, max: 330 }); this.text(32, y + 34, (m.is_public ? '🌍 publicado' : '🔒 privado') + '  ·  código ' + m.id + '  ·  ▶ ' + m.plays + '  ♥ ' + m.likes + '  ·  ' + m.objects + ' objetos', { fs: 13, b: false, c: '#bfe6ff', max: 400 });
-        this.btn(W - 330, y + 5, 96, 36, '✎ Editar', () => this._mkOpen(m.id, true), { bg: '#4a5cc8', fs: 15 }); this.btn(W - 228, y + 5, 96, 36, '▶ Jogar', () => this._mkOpen(m.id, false), { bg: '#3a9a5a', fs: 15 }); this.btn(W - 126, y + 5, 96, 36, 'Excluir', () => { maker.remove(m.id).then(() => this._mkLoad()).catch(() => {}); }, { bg: '#8a4a4a', fs: 15 }); });
+        this.btn(W - 330, y + 5, 96, 36, '✎ Editar', () => this._mkOpen(m.id, true), { bg: '#604abd', fs: 15 }); this.btn(W - 228, y + 5, 96, 36, '▶ Jogar', () => this._mkOpen(m.id, false), { bg: '#3a9a5a', fs: 15 }); this.btn(W - 126, y + 5, 96, 36, 'Excluir', () => { maker.remove(m.id).then(() => this._mkLoad()).catch(() => {}); }, { bg: '#8a4a4a', fs: 15 }); });
     } else {
       if (!maker.map) { k.sub = 'mine'; this.dirty = true; return; }
       const m = maker.map, b = maker.brush, can = maker.mine, set = (fn) => () => { fn(); maker.rebuild(); }, cyc = (v, n) => (v + 1) % n;
@@ -765,24 +834,24 @@ export const ui = {
         A(0, '⟲ Girar', () => { b.ry -= Math.PI / 12; }); A(1, 'Girar ⟳', () => { b.ry += Math.PI / 12; }); A(2, 'Menor', () => { b.s = Math.max(0.2, b.s / 1.2); }); A(3, 'Maior', () => { b.s = Math.min(6, b.s * 1.2); }); A(4, 'Descer', () => { b.dy -= 0.25; }); A(5, 'Subir', () => { b.dy += 0.25; });
         this.btn(20 + 6 * 91.5, 264, 179, 38, 'Cor', () => { b.color = cyc(b.color, COLORS.length); }, { bg: '#' + ('00000' + COLORS[b.color].toString(16)).slice(-6), fg: b.color < 3 || b.color === 14 ? '#222' : '#fff', fs: 14 });
         this.text(20, 318, 'Pincel: ' + b.key + '  ·  escala ' + b.s.toFixed(2) + '  ·  giro ' + Math.round(b.ry * 57.3) + '°  ·  altura ' + b.dy.toFixed(2), { fs: 14, c: '#9cf09c', max: W - 40 });
-        this.btn(20, 334, 360, 46, '🎨 Escolher objeto', () => { this.page = 'mk_pal'; this.scroll = 0; }, { bg: '#4a5cc8', fs: 19 }); this.btn(388, 334, 360, 46, '📁 Importar meu asset (.glb / imagem)', () => { if (G.renderer.xr.isPresenting) { this.msg = 'Saia do VR para escolher um arquivo'; return; } const f = document.getElementById('file'); if (f) f.click(); }, { bg: '#a05cc8', fs: 15 });
+        this.btn(20, 334, 360, 46, '🎨 Escolher objeto', () => { this.page = 'mk_pal'; this.scroll = 0; }, { bg: '#604abd', fs: 19 }); this.btn(388, 334, 360, 46, '📁 Importar meu asset (.glb / imagem)', () => { if (G.renderer.xr.isPresenting) { this.msg = 'Saia do VR para escolher um arquivo'; return; } const f = document.getElementById('file'); if (f) f.click(); }, { bg: '#a05cc8', fs: 15 });
         this.btn(20, 392, 178, 44, maker.editing ? '▶ Testar' : '✎ Voltar a editar', () => { maker.setEditing(!maker.editing); this.hide(); }, { bg: '#e8a030', fs: 16 }); this.btn(203, 392, 178, 44, '💾 Salvar (privado)', () => { this.msg = 'Salvando...'; maker.save(false).then((r) => { this.msg = r; this.dirty = true; }); }, { bg: '#33355a', fs: 15 });
         this.btn(386, 392, 178, 44, '🌍 Publicar', () => { this.msg = 'Publicando...'; maker.save(true).then((r) => { this.msg = r; this.dirty = true; }); }, { bg: '#3a9a5a', fs: 16 });
       }
       this.btn(570, 392, 178, 44, '🚪 Sair do mapa', () => { this.hide(); G.travel('village'); }, { bg: '#8a4a4a', fs: 16 });
-      this.text(20, 452, 'PC: Z/X girar · -/= escala · PgUp/PgDn altura · G grade · Del apagar · U desfazer. Mapas criados não dão XP/moedas/itens.', { fs: 13, c: '#99a', b: false, max: W - 40 });
+      this.text(20, 452, 'PC: Z/X girar · -/= escala · PgUp/PgDn altura · G grade · Del apagar · U desfazer. Mapas criados não dão XP/moedas/itens.', { fs: 13, c: '#c7bee7', b: false, max: W - 40 });
     }
   },
   p_mk_pal() {
     const cat = maker.catalog(), k = this.mk; k.cat = k.cat || 'Formas'; this.text(20, 34, '🎨 Escolher objeto', { fs: 22, c: '#ffd76a' });
     CAT_ORDER.forEach((c, i) => this.btn(20 + i * 104, 62, 100, 36, c, () => { k.cat = c; this.scroll = 0; }, { sel: k.cat === c, bg: '#2a2c4a', fs: 13 }));
     const L = k.cat === 'Meus assets' ? maker.myAssets() : cat[k.cat], off = this.pager(L.length, 24, 462);
-    if (!L.length) this.text(20, 140, 'Nenhum asset importado. Use "Importar meu asset" no Editor (.glb até 20 mil vértices, ou imagem).', { fs: 15, c: '#99a', b: false, max: W - 40 });
+    if (!L.length) this.text(20, 140, 'Nenhum asset importado. Use "Importar meu asset" no Editor (.glb até 20 mil vértices, ou imagem).', { fs: 15, c: '#c7bee7', b: false, max: W - 40 });
     L.slice(off, off + 24).forEach((it, i) => this.btn(20 + (i % 4) * 183, 108 + Math.floor(i / 4) * 58, 178, 52, it[1], () => { maker.setBrush(it[0]); this.hide(); S.toast('Pincel: ' + it[1], '#9cf09c'); }, { sel: maker.brush.key === it[0], bg: '#33355a', fs: 14 }));
   },
   // ---------- NPC: diálogo, loja, profissão ----------
   p_dialog() {
-    const n = this.npc; if (!n) return; this.text(20, 34, n.name, { fs: 26, c: '#ffe9a8' }); this.text(20, 62, n.role + ' — NPC', { fs: 16, c: '#99a', b: false });
+    const n = this.npc; if (!n) return; this.text(20, 34, n.name, { fs: 26, c: '#ffe9a8' }); this.text(20, 62, n.role + ' — NPC', { fs: 16, c: '#c7bee7', b: false });
     const g = this.g; g.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(g, 20, 82, W - 40, 98, 12); g.fill(); this.wrap(34, 104, '“' + n.lines[this.line % n.lines.length] + '”', W - 70, 24, { fs: 18, b: false });
     this.btn(W - 190, 186, 170, 34, 'Próxima fala ▶', () => { this.line++; play('book', 0.5); }, { bg: '#33355a', fs: 15 });
     let y = 232;
@@ -792,8 +861,8 @@ export const ui = {
       if (st === 'open') this.btn(W - 170, y + 9, 140, 38, 'Aceitar', () => { S.accept(id); G._npcMarks(); }, { bg: '#3a9a5a', fs: 17 }); else if (st === 'ready') this.btn(W - 170, y + 9, 140, 38, 'Entregar', () => { S.complete(id); G._npcMarks(); emit('saveNow'); }, { bg: '#e8a030', fs: 17 });
       y += 62; }
     let x = 20; if (n.shop === 'smith') { this.btn(W - 340, 440, 160, 50, '🔨 Forja', () => { this.page = 'q_craft'; this.scroll = 0; }, { bg: '#b07020' }); }
-    if (n.shop) { this.btn(x, 440, 200, 50, '🛒 Loja', () => { this.page = 'shop'; this.shopSell = false; this.scroll = 0; }, { bg: '#4a5cc8' }); x += 214; }
-    if (n.prof) { this.btn(x, 440, 240, 50, '🎓 Escolher profissão', () => { this.page = 'prof'; }, { bg: '#4a5cc8' }); x += 254; }
+    if (n.shop) { this.btn(x, 440, 200, 50, '🛒 Loja', () => { this.page = 'shop'; this.shopSell = false; this.scroll = 0; }, { bg: '#604abd' }); x += 214; }
+    if (n.prof) { this.btn(x, 440, 240, 50, '🎓 Escolher profissão', () => { this.page = 'prof'; }, { bg: '#604abd' }); x += 254; }
     if (n.spar) this.text(20, 250, 'Acerte o Mestre dentro do ringue para iniciar o treino. Ele avisa (pisca) antes de atacar: bloqueie ou esquive!', { fs: 15, b: false, max: W - 40 });
     this.btn(W - 170, 440, 150, 50, 'Tchau!', () => this.hide(), { bg: '#33355a' });
   },
@@ -804,7 +873,7 @@ export const ui = {
       SHOPS[n.shop].forEach((o, i) => { const y = 112 + i * 52, inf = S.offerInfo(o); const g = this.g; g.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(g, 20, y, W - 40, 46, 8); g.fill(); this.text(34, y + 23, inf.name, { max: 420 }); this.btn(W - 250, y + 5, 220, 36, inf.owned ? '✔ Você já tem' : inf.locked ? '🔒 Compre o anterior' : 'Comprar — ' + inf.price + ' 💰', () => { this.msg = S.buy(o) || 'Comprado!'; if (o.k === 'hat') emit('saveNow'); }, { off: inf.owned || inf.locked || S.d.coins < inf.price, bg: '#3a9a5a', fs: 16 }); });
     } else {
       const ids = Object.keys(S.d.inv).filter((id) => ITEMS[id] && ITEMS[id].v && ITEMS[id].k !== 'quest'); const off = this.pager(ids.length, 6, 460);
-      if (!ids.length) this.text(20, 150, 'Nada para vender.', { c: '#99a' });
+      if (!ids.length) this.text(20, 150, 'Nada para vender.', { c: '#c7bee7' });
       ids.slice(off, off + 6).forEach((id, i) => { const it = ITEMS[id], y = 112 + i * 50, c = S.count(id), pr = S.sellPrice(id); this.text(34, y + 21, it.n + '  x' + c, { c: RARITY[it.r].c, max: 300 }); this.btn(360, y + 3, 170, 36, 'Vender 1 — ' + pr, () => { S.sell(id, 1); }, { bg: '#e8a030', fs: 16 }); this.btn(540, y + 3, 208, 36, 'Vender tudo — ' + pr * c, () => { S.sell(id, c); }, { bg: '#e8a030', fs: 16 }); });
       this.btn(20, 458, 330, 40, 'Vender minérios, gemas e peixes', () => { const v = S.sellAll('ore') + S.sellAll('gem') + S.sellAll('fish'); this.msg = v ? 'Vendido por ' + v + ' moedas' : 'Nada para vender'; }, { bg: '#b07020', fs: 16 });
     }
@@ -824,24 +893,29 @@ export const ui = {
     rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const ch = k.shift ? r[i].toUpperCase() : r[i]; this.btn(22 + i * 73, 130 + j * 56, 68, 50, ch, () => { if (k.text.length < k.max) k.text += ch; }, { bg: '#33355a', fs: 24 }); } });
     this.btn(22, 412, 120, 50, k.shift ? '⇩ abc' : '⇧ ABC', () => { k.shift = !k.shift; }, { bg: '#2a2c4a' }); this.btn(150, 412, 300, 50, 'espaço', () => { if (k.text.length < k.max) k.text += ' '; }, { bg: '#33355a' });
     this.btn(458, 412, 110, 50, '⌫', () => { k.text = k.text.slice(0, -1); }, { bg: '#8a4a4a' }); this.btn(576, 412, 170, 50, '✔ OK', () => this._kbDone(), { bg: '#3a9a5a' });
-    this.text(22, 484, 'No computador você também pode digitar no teclado físico.', { fs: 14, c: '#99a', b: false });
+    this.text(22, 484, 'No computador você também pode digitar no teclado físico.', { fs: 14, c: '#c7bee7', b: false });
   },
 
   // ---------- HUD ----------
   drawHud() {
     const g = this.hg, d = S.d; g.clearRect(0, 0, 512, 160); if (!d) return;
-    let y = 94; for (let i = this.toasts.length - 1; i >= (G.adminLabel ? Math.max(0, this.toasts.length - 2) : 0); i--) { const t = this.toasts[i]; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = t.t; while (s.length > 4 && g.measureText(s).width > 490) s = s.slice(0, -2); const w = g.measureText(s).width + 20; g.fillStyle = 'rgba(16,14,30,0.78)'; roundRect(g, 256 - w / 2, y - 14, w, 28, 9); g.fill(); g.fillStyle = t.c; g.fillText(s, 256, y + 1); y -= 31; }
-    g.fillStyle = 'rgba(16,14,30,0.7)'; roundRect(g, 26, 112, 460, 44, 14); g.fill();
-    g.textAlign = 'left'; g.font = 'bold 20px sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText('Nv ' + d.level, 40, 134);
-    g.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(g, 100, 127, 110, 14, 7); g.fill(); g.fillStyle = '#6a9cff'; roundRect(g, 100, 127, Math.max(14, 110 * d.xp / S.xpNeed()), 14, 7); g.fill();
-    const hp = S.hp / S.maxHp(); g.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(g, 222, 127, 110, 14, 7); g.fill(); g.fillStyle = hp > 0.5 ? '#4ac86a' : hp > 0.25 ? '#e8a030' : '#e05050'; roundRect(g, 222, 127, Math.max(14, 110 * hp), 14, 7); g.fill();
-    g.fillStyle = '#ffd76a'; g.fillText('💰' + d.coins, 344, 134);
-    g.fillStyle = !net.online ? '#e05050' : net.status === 'online' ? '#4ac86a' : '#e8a030'; g.beginPath(); g.arc(466, 134, 7, 0, 6.3); g.fill();
-    if (voice.mic) { g.textAlign = 'left'; g.font = 'bold 20px sans-serif'; g.fillStyle = voice.level > 0.06 ? '#6fd26f' : '#ffffff'; g.fillText('🎙', 424, 134); this.hudDirty = true; }
-    if (rec.on) { g.textAlign = 'left'; g.font = 'bold 20px sans-serif'; g.fillStyle = '#ff5050'; g.fillText('● REC ' + Math.floor(rec.seconds()) + 's', 30, 14); this.hudDirty = true; }
-    if (this._ml) { g.textAlign = 'center'; g.font = 'bold 19px sans-serif'; const s3 = this._ml, w3 = Math.min(500, g.measureText(s3).width + 20), y3 = G.adminLabel ? 40 : 15; g.fillStyle = infect.myInf ? 'rgba(40,90,10,0.88)' : 'rgba(20,40,20,0.8)'; roundRect(g, 256 - w3 / 2, y3 - 13, w3, 26, 8); g.fill(); g.fillStyle = infect.myInf ? '#c8ff80' : '#e8ffd8'; g.fillText(s3, 256, y3); }
-    if (G.adminLabel) { g.textAlign = 'center'; g.font = 'bold 18px sans-serif'; let s2 = G.adminLabel; while (s2.length > 4 && g.measureText(s2).width > 480) s2 = s2.slice(0, -2); const w2 = g.measureText(s2).width + 18; g.fillStyle = 'rgba(120,70,10,0.82)'; roundRect(g, 256 - w2 / 2, 2, w2, 24, 8); g.fill(); g.fillStyle = '#ffe9a8'; g.fillText(s2, 256, 15); }
-    if (this.combo > 1) { g.textAlign = 'center'; g.font = 'bold 22px sans-serif'; g.fillStyle = '#ff9a40'; g.fillText('COMBO x' + this.combo, 256, G.adminLabel ? 40 : 14); }
+    let y = 94; for (let i = this.toasts.length - 1; i >= ((G.adminLabel || this._ml) ? Math.max(0, this.toasts.length - 2) : 0); i--) { const t = this.toasts[i]; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = t.t; while (s.length > 4 && g.measureText(s).width > 490) s = s.slice(0, -2); const w = g.measureText(s).width + 20; g.fillStyle = 'rgba(49,29,90,0.94)'; roundRect(g, 256 - w / 2, y - 14, w, 28, 9); g.fill(); g.fillStyle = t.c; g.fillText(s, 256, y + 1); y -= 31; }
+    g.fillStyle = 'rgba(42,25,82,0.93)'; roundRect(g, 26, 112, 460, 44, 14); g.fill();
+    g.textAlign = 'left'; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText('Nv ' + d.level, 40, 134);
+    g.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(g, 100, 127, 110, 14, 7); g.fill(); g.fillStyle = '#67e2ff'; roundRect(g, 100, 127, Math.max(14, 110 * d.xp / S.xpNeed()), 14, 7); g.fill();
+    const hp = S.hp / S.maxHp(); g.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(g, 222, 127, 110, 14, 7); g.fill(); g.fillStyle = hp > 0.5 ? '#55e6ad' : hp > 0.25 ? '#e8a030' : '#e05050'; roundRect(g, 222, 127, Math.max(14, 110 * hp), 14, 7); g.fill();
+    // Moeda de patinha desenhada na própria textura do HUD.
+    const dot = (x,y,r,c) => { g.fillStyle=c; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); };
+    dot(354,134,12,'#ef994e'); dot(354,133,11,'#ffe58d');
+    dot(354,136,4,'#b75b49');
+    for(const i of [-1,0,1])dot(354+i*5,128+Math.abs(i)*2,2,'#b75b49');
+    g.fillStyle='#ffe49a';g.fillText(d.coins,372,134,80);
+    g.fillStyle = !net.online ? '#e05050' : net.status === 'online' ? '#55e6ad' : '#e8a030'; g.beginPath(); g.arc(466, 134, 7, 0, 6.3); g.fill();
+    if (voice.mic) { g.textAlign = 'left'; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.fillStyle = voice.level > 0.06 ? '#6fd26f' : '#ffffff'; g.fillText('🎙', 424, 134); this.hudDirty = true; }
+    if (rec.on) { g.textAlign = 'left'; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.fillStyle = '#ff5050'; g.fillText('● REC ' + Math.floor(rec.seconds()) + 's', 30, 14); this.hudDirty = true; }
+    if (this._ml) { g.textAlign = 'center'; g.font = 'bold 19px "Trebuchet MS",sans-serif'; const s3 = this._ml, w3 = Math.min(500, g.measureText(s3).width + 20), y3 = G.adminLabel ? 40 : 15; g.fillStyle = infect.myInf ? 'rgba(40,90,10,0.88)' : 'rgba(20,40,20,0.8)'; roundRect(g, 256 - w3 / 2, y3 - 13, w3, 26, 8); g.fill(); g.fillStyle = infect.myInf ? '#c8ff80' : '#e8ffd8'; g.fillText(s3, 256, y3,480); }
+    if (G.adminLabel) { g.textAlign = 'center'; g.font = 'bold 18px "Trebuchet MS",sans-serif'; let s2 = G.adminLabel; while (s2.length > 4 && g.measureText(s2).width > 480) s2 = s2.slice(0, -2); const w2 = g.measureText(s2).width + 18; g.fillStyle = 'rgba(120,70,10,0.82)'; roundRect(g, 256 - w2 / 2, 2, w2, 24, 8); g.fill(); g.fillStyle = '#ffe9a8'; g.fillText(s2, 256, 15); }
+    if (this.combo > 1) { g.textAlign = 'center'; g.font = 'bold 22px "Trebuchet MS",sans-serif'; g.fillStyle = '#ff9a40'; g.fillText('COMBO x' + this.combo, 256, G.adminLabel ? 40 : 14); }
     this.htex.needsUpdate = true;
   }
 };

@@ -148,7 +148,7 @@ function placeItem(w, E, a, acts) {
   for (const p of f.p) {
     const dx = p[1], dz = p[3], wx = x + dx * cs + dz * sn, wz = z - dx * sn + dz * cs, py = y + p[2];
     if (p[0].length > 1) { w.put(p[0], wx, wz, { s: p[4], ry, abs: py, col: f.nocol ? null : 'box', cs: 0.8 }); continue; }
-    const key = { b: 'prim/box', c: 'prim/cyl', k: 'prim/cone', s: 'prim/sphere' }[p[0]];
+    const key = { b: Math.min(p[4],p[5],p[6]) >= .12 ? 'prim/cushion' : 'prim/box', c: 'prim/cyl', k: 'prim/cone', s: 'prim/sphere' }[p[0]];
     w.put(key, wx, wz, { s: [p[4], p[5], p[6]], ry, abs: py, tint: T(partColor(f, p, a[5])), col: f.nocol || p[8] ? null : 'box' });
   }
   if (f.light) E.lamp(x, y + f.light[0], z, f.light[1]);

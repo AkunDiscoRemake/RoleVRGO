@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 import { addPrim, hasModel } from './assets.js';
 import { rng, fbm, noise2, clamp, smooth } from './util.js';
@@ -8,6 +9,10 @@ const PI = Math.PI, H = PI / 2;
 let primsReady = false;
 export function initPrims() {
   if (primsReady) return; primsReady = true;
+  addPrim('prim/cushion',new RoundedBoxGeometry(1,1,1,1,.13).translate(0,.5,0));
+  addPrim('prim/pearl',new THREE.SphereGeometry(.5,8,5).translate(0,.5,0));
+  addPrim('prim/arch',new THREE.TorusGeometry(1.09,.19,6,22));
+  addPrim('prim/hoop',new THREE.TorusGeometry(.5,.025,5,36).rotateX(Math.PI/2));
   const b = new THREE.BoxGeometry(1, 1, 1); b.translate(0, 0.5, 0); addPrim('prim/box', b);
   const c = new THREE.CylinderGeometry(0.5, 0.5, 1, 10); c.translate(0, 0.5, 0); addPrim('prim/cyl', c);
   const k = new THREE.ConeGeometry(0.5, 1, 8); k.translate(0, 0.5, 0); addPrim('prim/cone', k);
@@ -30,6 +35,15 @@ function house(w, x, z, ry, o) {
   w.put(o.roof || 'town/roof-high-point', x, z, { s, ry, abs: base + fl * s, tint: o.rtint });
   w.addBoxC(x, base - 1, z, s * 0.98, fl * s + 1, s * 0.98);
   w.addBoxC(x, base + fl * s, z, s * 0.8, s * 0.3, s * 0.8); w.addBoxC(x, base + fl * s, z, s * 0.45, s * 0.62, s * 0.45); w.addBoxC(x, base + fl * s, z, s * 0.15, s * 0.9, s * 0.15);
+  if(w.theme){
+    const trim = (Math.round(x+z)&1)?w.theme[2]:w.theme[3];
+    w.put('prim/cushion',x,z,{abs:base+fl*s-.09,ry,s:[s*1.08,.24,s*1.08],tint:T(trim)});
+    for(const side of [-1,1]){
+      const u=side*s*.325,v=s*.512;
+      w.put('prim/pearl',x+u*Math.cos(ry)+v*Math.sin(ry),z-u*Math.sin(ry)+v*Math.cos(ry),
+        {abs:base+s*.54,s:[.38,.56,.38],tint:T(0xffce76),detail:true});
+    }
+  }
   if (o.chimney) w.put('town/chimney', x, z, { s, ry, abs: base + fl * s });
 }
 function tower(w, x, z, s, mids, roof, tint) {
@@ -90,13 +104,36 @@ export const MAPS = {
       w.addWater(-0.9, 0x3f9fd8);
       // praça
       w.put('town/fountain-round-detail', 0, 0, { s: 3.2, col: 'box', cs: 0.72, ch: 0.5 }); w.put('prim/cyl', 0, 0, { s: [0.9, 2.6, 0.9], tint: T(0xb9c2c8) }); w.addBoxC(0, 0, 0, 0.8, 2.6, 0.8);
-      w.put('nature/statue_head', 0, 0, { s: 1.4, y: 2.6, ry: PI });
+      // Fonte do ronronar. As peças decorativas compartilham o lote da praça.
+      const gem = (shape,x,y,z,s,color) => w.put('prim/'+shape,x,z,{abs:y,s,tint:T(color)});
+      gem('cyl',0,2.43,0,[1.55,.23,1.55],0xffb654);
+      gem('hoop',0,2.64,0,1.5,0xffeda0);
+      gem('cushion',0,2.63,0,[1.86,1.38,1.29],0xffdec5);
+      for(const side of [-1,1]){
+        gem('cone',side*.63,3.84,0,[.67,.76,.84],0xff9966);
+        gem('pearl',side*.39,3.24,.644,[.16,.32,.09],0x342758);
+        gem('pearl',side*.4,3.43,.69,[.07,.08,.03],0xffffff);
+        gem('pearl',side*.6,3.13,.644,[.27,.13,.07],0xff739d);
+      }
+      gem('pearl',0,3.19,.65,[.19,.14,.1],0xa94a71);
+      for(const [y,r,c] of [[.67,1.2,0x5af5ed],[1.32,1.42,0xff8aba],[1.97,1.2,0xffe493]])gem('hoop',0,y,0,r,c);
+      ring(12,3.5,(x,z,a,i)=>{
+        gem('pearl',x,.007,z,[.36,.045,.36],i%2?0xffab9f:0xffedae);
+      });
+      for(const side of [-1,1]){
+        w.put('nature/tree_oak',side*8,-4,{s:5.8});
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          w.put('nature/flower_redA',side*8+Math.cos(a)*1.15,-4+Math.sin(a)*1.15,{s:2.1,detail:true});
+        }
+      }
       ring(8, 14.5, (x, z) => lampPost(w, E, x, z), PI / 8);
       ring(8, 11, (x, z, a) => w.put('grave/bench', x, z, { s: 2, ry: -a + H, col: 'box' }), PI / 8);
       // portais para os outros mapas
       const dest = ['forest', 'mine', 'desert', 'snow', 'arena', 'castle', 'city', 'island', 'training', 'aero', 'dark', 'pool', 'nuke', 'sky', 'volcano', 'neon', 'track', 'gp', 'moon', 'golf', 'food'];
       ring(21, 24.5, (x, z, a, i) => E.portal(dest[i], x, z), -H + PI / 10);
       E.portal('aurora', 0, -15.5);
+      E.portal('echoes', 6, 5);
       E.lamp(-1.9, 2.3, -15.5, 0x83edcf);
       E.lamp(1.9, 2.3, -15.5, 0x83edcf);
       // casas

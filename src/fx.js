@@ -9,7 +9,11 @@ export class FX {
     this.pos = new Float32Array(MAXP * 3); this.col = new Float32Array(MAXP * 3); this.vel = new Float32Array(MAXP * 3); this.life = new Float32Array(MAXP); this.grav = new Float32Array(MAXP);
     for (let i = 0; i < MAXP; i++) this.pos[i * 3 + 1] = -9999;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
-    this.tex = new THREE.TextureLoader().load('assets/glow.png');
+    const sparkle = document.createElement('canvas'); sparkle.width = sparkle.height = 32;
+    const brush = sparkle.getContext('2d');
+    brush.fillStyle = 'white'; brush.moveTo(16,0);
+    for(const [x,y] of [[32,16],[16,32],[0,16],[16,0]]) brush.quadraticCurveTo(16,16,x,y);
+    brush.fill(); this.tex = new THREE.CanvasTexture(sparkle);
     this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.34, map: this.tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
     this.points.frustumCulled = false; this.points.renderOrder = 4; scene.add(this.points);
     this.texts = []; this._c = new THREE.Color(); this.next = 0;

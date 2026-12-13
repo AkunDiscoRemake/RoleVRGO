@@ -55,7 +55,9 @@ export function decorate(season, id, w, E) {
   const R = 18.5, day = Math.floor(Date.now() / 86400000);
   if (season === 'xmas') {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2, x = Math.cos(a) * R, z = Math.sin(a) * R; w.put('holiday/tree-decorated-snow', x, z, { s: 1.9, col: 'box', cs: 0.6 }); E.lamp(x, w.heightAt(x, z) + 4.6, z, [0xff4040, 0x40ff80, 0xffe040, 0x40a0ff][i % 4]); }
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, x = Math.cos(a) * 4.6, z = Math.sin(a) * 4.6, c = [[1.6, 0.3, 0.3], [0.3, 1.4, 0.4], [0.4, 0.6, 1.6], [1.6, 1.4, 0.3]][i % 4]; w.put('prim/box', x, z, { s: [0.6, 0.5, 0.6], ry: a, tint: c, col: 'box' }); }
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, x = Math.cos(a) * 4.6, z = Math.sin(a) * 4.6, c = [[1.6, 0.3, 0.3], [0.3, 1.4, 0.4], [0.4, 0.6, 1.6], [1.6, 1.4, 0.3]][i % 4]; w.put('prim/cushion', x, z, { s: [0.6, 0.5, 0.6], ry: a, tint: c, col: 'box' });
+      for(const s of [[.105,.515,.61],[.61,.515,.105]])w.put('prim/box',x,z,{s,ry:a,tint:[1,.88,.49]});
+      for(const side of [-1,1])w.put('prim/pearl',x+side*.09,z,{s:[.22,.15,.15],y:.49,tint:[1,.76,.38]}); }
     w.put('holiday/snowman-hat', 6, 9, { s: 1.4, col: 'box' }); w.put('holiday/sled', -6, 9, { s: 2.2, col: 'box' }); w.put('holiday/reindeer', -8, 10.5, { s: 2.2, col: 'box' });
     E.sign('🎄 Feliz Natal!', 0, 6.2, 7); E.chest('xmas' + day, 2.2, w.heightAt(2.2, 8) + 0.05, 8, 2);
   } else if (season === 'halloween') {

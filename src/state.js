@@ -13,6 +13,18 @@ export const S = {
     const b = this.blank(); const d = data && typeof data === 'object' ? data : {};
     for (const k in b) if (d[k] == null) d[k] = b[k];
     d.equip = Object.assign(b.equip, d.equip); d.q = Object.assign(b.q, d.q); d.daily = Object.assign(b.daily, d.daily); d.chests = Object.assign(b.chests, d.chests);
+    // Antes, dois pares de conquistas usavam os mesmos IDs. Separar sem pagar o prêmio novamente.
+    if (!d.awardsV1) {
+      const owned=new Set(d.ach);
+      for(const [common,other,s,v,alt,n] of [['ko1','code1','ko',1,'konami',1],['lv1','lava1','level',5,'lavaBurn',5]]){
+        const first=Math.max(d.stats[s]||0,s==='level'?d.level:0)>=v;
+        if((d.stats[alt]||0)>=n && owned.has(common)){
+          owned.add(other);
+          if(!first)owned.delete(common);
+        }
+      }
+      d.ach=Array.from(owned);d.awardsV1=1;this.touch();
+    }
     this.d = d; this.rollDaily(); this.hp = this.maxHp();
   },
   held() { return HELD.find((h) => h.id === this.d.hand) || HELD[0]; },
@@ -115,7 +127,7 @@ export const S = {
   },
   checkAch() {
     const d = this.d;
-    for (const a of ACHIEVEMENTS) if (d.ach.indexOf(a.id) < 0 && (d.stats[a.s] || 0) >= a.v) { d.ach.push(a.id); d.coins += a.c; this.toast('🏆 Conquista: ' + a.n + ' (+' + a.c + ' moedas)', '#ffb52e'); play('quest', 0.6); emit('coins'); }
+    for (const a of ACHIEVEMENTS) if (d.ach.indexOf(a.id) < 0 && (d.stats[a.s] || 0) >= a.v) { d.ach.push(a.id); d.coins += a.c; this.touch(); this.toast('🏆 Nova skin: ' + a.n + ' (+' + a.c + ' moedas)', '#ffb52e'); play('quest', 0.6); emit('coins'); }
   },
   // ---------- missões ----------
   questState(id) { const d = this.d, q = QUESTS[id]; if (d.q.done.indexOf(id) >= 0) return 'done'; if (id in d.q.active) return this.questProgress(id) >= q.goal.n ? 'ready' : 'active'; if (q.after && d.q.done.indexOf(q.after) < 0) return 'locked'; return 'open'; },

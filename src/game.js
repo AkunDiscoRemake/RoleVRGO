@@ -1,9 +1,13 @@
+import { setupFestival,festivalTick } from './festival.js';
+import { rewardFor } from './rewards.js';
+import { themes } from './palette.js';
 import * as THREE from 'three';
 import { World, worldMat, matU, glossify } from './world.js';
 import { MAPS, initPrims, PORTAL_COLORS, MAP_ICONS } from './maps.js';
 import './maps2.js';
 import './maps3.js';
 import './aurora.js';
+import './echoes.js';
 import { gp } from './gp.js';
 import { modelGeometry, play, playAt, meow, purr, pop, setUnder, ambience, chime, splashSfx, chirp, thunder, boing, keyboardTune } from './assets.js';
 import { CatAvatar, HandPool, EMOTES, AGE_EYE, allowedSkin } from './cat.js';
@@ -93,7 +97,7 @@ export const G = {
     const wanted = meta.look && meta.look.skin;
     if (!wanted) return '';
     if (meta.admin && !admin.ids.has(id)) admin.refreshIds();
-    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id));
+    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id), [meta.award]);
     return wanted;
   },
   practiceEvent(ev) {
@@ -110,7 +114,7 @@ export const G = {
   loadMap(id, keep) {
     this.trackBoost = 0;
     const scene = this.scene; if (id !== 'nuke' || !keep) infect.leave(); if (id !== 'gp' || !keep) gp.leave(); this.modeLabel = ''; if (id !== 'track' && mounts.rented) { mounts.rented = null; emit('meta'); } this._disposeMap();
-    const def = id === 'custom' ? this.customDef : id === 'home' ? this.homeDef : MAPS[id], w = new World(scene, def.size); w.surface = def.surface;
+    const def = id === 'custom' ? this.customDef : id === 'home' ? this.homeDef : MAPS[id], w = new World(scene, def.size); w.surface = def.surface; w.theme = themes[id]; this.sky.theme = w.theme; this.sky.domeT = 0;
     if (id !== 'custom' && maker.playing) maker.close(); S._sbChests = [];
     const E = { npcs: [], ores: [], chests: [], portals: [], collects: [], digs: [], fishes: [], secrets: [], dummies: [], zones: [], lamps: [], signs: [], boards: [], springs: [] };
     E.npc = (nid, name, role, x, z, look, o) => E.npcs.push(Object.assign({ id: nid, name, role, x, z, look }, o));
@@ -130,8 +134,15 @@ export const G = {
     // portais
     const sp = def.spawn;
     for (const p of E.portals) {
-      p.y = w.heightAt(p.x, p.z); p.yaw = Math.atan2(sp[0] - p.x, sp[1] - p.z); if (id === 'village') p.yaw = Math.atan2(-p.x, -p.z);
-      w.put('nature/statue_ring', p.x, p.z, { s: 4, ry: p.yaw, tint: [1.15, 1.15, 1.2] });
+      p.y = p.floor ?? w.heightAt(p.x, p.z); p.yaw = Math.atan2(sp[0] - p.x, sp[1] - p.z); if (id === 'village') p.yaw = Math.atan2(-p.x, -p.z);
+      const hue = new THREE.Color(PORTAL_COLORS[p.to]).toArray();
+      const part=(shape,offset,y,s,tint)=>w.put('prim/'+shape,p.x+offset*Math.cos(p.yaw),p.z-offset*Math.sin(p.yaw),{abs:p.y+y,s,ry:p.yaw,tint});
+      part('arch',0,1.45,1,hue);
+      part('cushion',0,0,[2.62,.18,.84],[1,.86,.65]);
+      for(const side of [-1,1]){
+        part('cone',side*.82,2.18,[.74,.81,.56],hue);
+        part('pearl',side*1.1,.25,[.51,.62,.49],[1,.87,.65]);
+      }
       const cs = Math.cos(p.yaw), sn = Math.sin(p.yaw); w.addBoxC(p.x - cs * 1.1, p.y, p.z + sn * 1.1, 0.5, 3, 0.5); w.addBoxC(p.x + cs * 1.1, p.y, p.z - sn * 1.1, 0.5, 3, 0.5);
       this.labels.add(MAP_ICONS[p.to] + ' ' + MAPS[p.to].name, p.x, p.y + 3.5, p.z, p.yaw, 3, '#fff', 'rgba(20,18,30,0.8)');
     }
@@ -151,7 +162,7 @@ export const G = {
     E.ores.forEach((o, i) => { o.i = i; o.y = o.fy != null ? o.fy : w.heightAt(o.x, o.z); o.hp = ORES[o.type].hp; if (o.alive == null) o.alive = true; o.ry = (i * 2.4) % 6.28; o.sc = 1.25 + (i % 3) * 0.2; this._oreVis(o); });
     // árvores cortáveis (machado): um InstancedMesh por modelo, toco fixo embaixo, tronco com colisão removível
     { const tg = {}; for (const t of E.trees) (tg[t.model] = tg[t.model] || []).push(t);
-      for (const k in tg) { const mesh = inst(modelGeometry(k), tg[k].length), sc = k.indexOf('plat/') === 0 ? 2.6 : k.indexOf('palm') >= 0 ? 4.6 : 4.4; tg[k].forEach((t, i) => { t.mesh = mesh; t.i = i; t.y = w.heightAt(t.x, t.z); t.s = sc * (0.9 + (i % 4) * 0.07); t.ry = i * 2.1; t.hp = 5; t.alive = true; t.fall = 0; setInst(mesh, i, t.x, t.y, t.z, t.s, t.ry); mesh.setColorAt(i, _col.setRGB(1.12, 1.05, 0.9)); w.put('nature/stump_round', t.x, t.z, { s: 2.2 }); t.box = [t.x - 0.35, t.y, t.z - 0.35, t.x + 0.35, t.y + 3.2, t.z + 0.35]; w.dyn.push(t.box); }); }
+      for (const k in tg) { const mesh = inst(modelGeometry(k,w.theme), tg[k].length), sc = k.indexOf('plat/') === 0 ? 2.6 : k.indexOf('palm') >= 0 ? 4.6 : 4.4; tg[k].forEach((t, i) => { t.mesh = mesh; t.i = i; t.y = w.heightAt(t.x, t.z); t.s = sc * (0.9 + (i % 4) * 0.07); t.ry = i * 2.1; t.hp = 5; t.alive = true; t.fall = 0; setInst(mesh, i, t.x, t.y, t.z, t.s, t.ry); mesh.setColorAt(i, _col.setRGB(1.12, 1.05, 0.9)); w.put('nature/stump_round', t.x, t.z, { s: 2.2 }); t.box = [t.x - 0.35, t.y, t.z - 0.35, t.x + 0.35, t.y + 3.2, t.z + 0.35]; w.dyn.push(t.box); }); }
       E.trees.forEach((t, i) => { t.n = i; }); }
     // baús (+1 vaga para o Baú Dourado)
     E.chests.push({ key: 'ev', x: 0, y: -999, z: 0, tier: 3, ev: true, hidden: true });
@@ -221,6 +232,7 @@ export const G = {
     for (let i = 0; i < 12; i++) w.update(sp[0], sp[1], perf);
     this.fishing = null; this.bobber.visible = this.line.visible = false; this.spar = null; this.evBlock = -1; this.evT = 0;
     if (def.after) def.after(this, add);
+    if(id==='village')setupFestival(this,add);
     const practice = this.practiceRequest;
     this.practiceRequest = null;
     if (practice && practice.map === id) startChallenge(this, practice, net.now(), true);
@@ -234,6 +246,7 @@ export const G = {
     n.av = new CatAvatar(n.look, name, { npc: true, sub: n.role, tagColor: '#ffe9a8' }); n.av.root.position.set(x, fy, z); this.scene.add(n.av.root); this.npcs.push(n); },
   _disposeMap() {
     stopChallenge(this);
+    this.festival=null;
     if (this.def && this.def.leave) this.def.leave(this);
     host.stop();
     for (const o of this.objs) { this.scene.remove(o); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); /* geometrias de modelo (cache) ficam */ if (o.material && o.material !== instMat && o.material !== worldMat) { if (o.material.map && o.material.map !== this.fx.tex) o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }
@@ -250,12 +263,12 @@ export const G = {
   // liga/desliga a forma de Gato-Anjo (só nível 100+)
   setAngel(on) { if (on && !S.d.angel.got) return; S.d.angel.on = on ? 1 : 0; S.look.angel = S.angelOn() ? 1 : 0; emit('look'); emit('meta'); S.touch(); },
   keyboard() { if (!S.angelOn()) return; const n = this.time; if (n - (this._kbT || -9) < 3) return; this._kbT = n; keyboardTune(1); if (net.online) net.send('kbd', {}); const p = this.player.pos; this.fx.burst(p.x, p.y + 1, p.z, 0xffe28a, 20, 2, 1.5); S.toast('🎹🎶', '#ffe28a'); },
-  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
+  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, award: S.d.ach.find(a=>a===rewardFor(S.look.skin)?.ach) || '', level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
 
   // ================= eventos de rede e de jogo =================
   _bindEvents() {
     on('questReady', () => this._npcMarks()); on('inv', () => { if (this.npcs.length) this._npcMarks(); });
-    on('peerJoin', (id, meta) => { if (!meta || this.remotes.has(id) || admin.banned.has(id)) return; const skinRequested = this.peerSkin(id, meta); if (meta.look && (meta.level | 0) < 100) meta.look.angel = 0; /* banidos ficam invisíveis */ meta.name = cleanName(meta.name); const av = new CatAvatar(meta.look, (admin.ids.has(id) ? '👑 ' : '') + (meta.name || 'Gato'), { sub: 'Nv ' + (meta.level || 1) + ' · ' + (jobs.sub(meta) || titleFor(meta.level || 1)), tagColor: this._tagColor(id, meta) }); av.root.visible = false; this.scene.add(av.root); const r = { id, av, meta, skinRequested, has: false, x: 0, y: 0, z: 0, yaw: 0, hy: 0, hp: 0, h: [0, 0.6, -0.4, 0, 0.6, -0.4], flags: 1, life: 100, px: 0, pz: 0, hit: [0, 0], patT: 0 }; this.remotes.set(id, r); if (meta.sid) this.sids[meta.sid] = r; this._remoteHeld(r); setTimeout(() => this.props.forEach((p) => { if (p.owner === net.id) net.send('prop', { id: p.id, k: p.k, x: p.x, y: p.y, z: p.z, ry: p.ry }); }), 1500); emit('toast', meta.name + (this.mapId === 'home' && home.mine() ? ' veio te visitar! 🏠' : ' entrou'), '#bfe6ff'); if (home.mine()) setTimeout(() => home.share(), 1200); emit('players'); });
+    on('peerJoin', (id, meta) => { if (!meta || this.remotes.has(id) || admin.banned.has(id)) return; const skinRequested = this.peerSkin(id, meta); if (meta.look && (meta.level | 0) < 100) meta.look.angel = 0; /* banidos ficam invisíveis */ meta.name = cleanName(meta.name); const av = new CatAvatar(meta.look, (admin.ids.has(id) ? '👑 ' : '') + (meta.name || 'Gato'), { tracked:true, sub: 'Nv ' + (meta.level || 1) + ' · ' + (jobs.sub(meta) || titleFor(meta.level || 1)), tagColor: this._tagColor(id, meta) }); av.root.visible = false; this.scene.add(av.root); const r = { id, av, meta, skinRequested, has: false, x: 0, y: 0, z: 0, yaw: 0, hy: 0, hp: 0, h: [0, 0.6, -0.4, 0, 0.6, -0.4], flags: 1, life: 100, px: 0, pz: 0, hit: [0, 0], patT: 0 }; this.remotes.set(id, r); if (meta.sid) this.sids[meta.sid] = r; this._remoteHeld(r); setTimeout(() => this.props.forEach((p) => { if (p.owner === net.id) net.send('prop', { id: p.id, k: p.k, x: p.x, y: p.y, z: p.z, ry: p.ry }); }), 1500); emit('toast', meta.name + (this.mapId === 'home' && home.mine() ? ' veio te visitar! 🏠' : ' entrou'), '#bfe6ff'); if (home.mine()) setTimeout(() => home.share(), 1200); emit('players'); });
     on('peerMeta', (id, meta) => { const r = this.remotes.get(id); if (!r || !meta) return; r.skinRequested = this.peerSkin(id, meta); if (meta.look && (meta.level | 0) < 100) meta.look.angel = 0; meta.name = cleanName(meta.name); if (JSON.stringify(meta.look) !== JSON.stringify(r.meta.look)) r.av.setLook(meta.look); r.meta = meta; this._remoteHeld(r); r.av.tagColor = this._tagColor(id, meta); r.av.setName((admin.ids.has(id) ? '👑 ' : '') + (meta.name || 'Gato'), 'Nv ' + (meta.level || 1) + ' · ' + (jobs.sub(meta) || titleFor(meta.level || 1))); if (meta.sid) this.sids[meta.sid] = r; emit('players'); });
     on('peerLeave', (id) => { voice.close(id); const r = this.remotes.get(id); if (!r) return; mounts.drop(r); if (r.pet && r.pet.av) r.pet.av.dispose(); if (r.heldMesh) this.scene.remove(r.heldMesh); this.props.forEach((p, k) => { if (p.owner === id) this._delProp(k); }); r.av.dispose(); this.remotes.delete(id); for (const k in this.sids) if (this.sids[k] === r) delete this.sids[k]; emit('players'); });
     on('peerState', (p) => { if (!Array.isArray(p) || p.length < 15) return; for (let i = 1; i < 15; i++) if (typeof p[i] !== 'number' || !Number.isFinite(p[i]) || Math.abs(p[i]) > 2000) return; const r = this.sids[p[0]]; if (!r) return; r.x = p[1]; r.y = p[2]; r.z = p[3]; r.yaw = p[4]; r.hy = p[5]; r.hp = p[6]; for (let i = 0; i < 6; i++) r.h[i] = p[7 + i]; const fl = p[13]; const em = (fl >> 4) & 15; r.tool = (fl >> 8) & 7; if (em !== r.av.emote) { r.av.setEmote(em); if (em === 7) playAt('click', r.av.root.position, this.camera, 0), meow(0.5, 1.1); } r.flags = fl; r.life = p[14]; if (!r.has) { r.has = true; r.av.root.position.set(r.x, r.y, r.z); r.av.root.visible = true; } });
@@ -269,7 +282,7 @@ export const G = {
     on('party', () => { this.remotes.forEach((r) => { r.av.tagColor = this._tagColor(r.id, r.meta); r.av.drawTag(); }); });
     on('inbox', (m) => this._inbox(m));
     on('admins', () => this.remotes.forEach((r) => {
-      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id));
+      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id), [r.meta.award]);
       if (r.meta.look && r.av.look.skin !== skin) {
         r.meta.look.skin = skin;
         r.av.setLook({ ...r.meta.look, inf: r.av.look.inf });
@@ -436,16 +449,16 @@ export const G = {
     if (S.hp > 0 && S.hp < S.maxHp() && (this.time - this.lastHurt > (fz ? 5 : 3.5))) { S.hp = Math.min(S.maxHp(), S.hp + (fz ? 3 : 12) * (S.held().regen || 1) * (1 + S.perk('regen') * 0.3) * dt); this._hpT = (this._hpT || 0) + dt; if (this._hpT > 0.5) { this._hpT = 0; emit('hp'); } }
     if (this.emoteT > 0 && (this.emoteT -= dt) <= 0) { this.myEmote = 0; P.frozen = false; P.emoteId = 0; }
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) { this.combo = 0; emit('combo', 0); }
-    this._held(dt); maker.update(this); home.update(this); voice.update(dt, this.camera); infect.update(dt); if (this.def && this.def.tick) this.def.tick(dt, this); this._adminFx(dt); this._pets(dt);
+    this._held(dt); maker.update(this); home.update(this); voice.update(dt, this.camera); infect.update(dt); if (this.def && this.def.tick) this.def.tick(dt, this); if(this.festival)festivalTick(this,dt); this._adminFx(dt); this._pets(dt);
     const tp = P.tp; this.tpBall.visible = this.tpArc.visible = tp.show; if (tp.show) { this.tpBall.position.set(tp.x, tp.y + 0.22 + Math.sin(this.time * 6) * 0.04, tp.z); this.tpBall.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.geometry.setDrawRange(0, tp.n); this.tpArc.geometry.attributes.position.needsUpdate = true; }
     // passos
     if (P.grounded && P.speed > 1 && !P.wasTouching) { this.stepT -= dt * P.speed; if (this.stepT <= 0) { this.stepT = 2.2; if (P.speed > 3 && !P.inWater && perf.particles >= 0.5) this.fx.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, { snow: 0xffffff, sand: 0xe8d098 }[W.surface] || 0xbcae90, 2, 0.8, 3); play(P.inWater ? 'splash' : this.E.aero && P.pos.y > 1.9 && Math.hypot(P.pos.x, P.pos.z) < 44 ? 'glass' : W.surface === 'snow' ? 'step_snow' : W.surface === 'stone' ? 'step_stone' : 'step_grass', 0.22); } }
     this._interact(dt, now); this._npcs(dt); this._enemies(dt); this._self(dt); this._remotes(dt); mounts.update(dt); jobs.update(dt); this._fishing(dt); this._events(dt, now); updateChallenge(this, dt, now);
     // mãos + sombras em lote
     const hp = this.hands; hp.begin(); const fur = this.burntT > 0 ? '#2a2420' : this.infFur || S.look.fur;
-    for (let i = 0; i < 2; i++) { const h = P.hands[i]; hp.hand(h.pos.x, h.pos.y, h.pos.z, HAND_R, P.block ? '#ffd0a0' : this.pawColor || fur); }
+    for (let i = 0; i < 2; i++) { const h = P.hands[i]; hp.hand(h.pos.x, h.pos.y, h.pos.z, HAND_R, P.block ? '#ffd0a0' : this.pawColor || rewardFor(S.look.skin)?.fur || fur); }
     if (perf.shadows) hp.blob(P.pos.x, W.floorAt(P.pos.x, P.pos.y + 0.3, P.pos.z), P.pos.z, 0.34);
-    this.remotes.forEach((r) => { if (!r.has || !r.av.root.visible) return; const p = r.av.root.position; if (r.near) { { const my = p.y - (r.mountH || 0); hp.hand(p.x + r.h[0], my + r.h[1], p.z + r.h[2], HAND_R, r.av.look.fur); hp.hand(p.x + r.h[3], my + r.h[4], p.z + r.h[5], HAND_R, r.av.look.fur); } } if (perf.shadows && r.near) hp.blob(p.x, W.floorAt(p.x, p.y + 0.3, p.z), p.z, 0.34); });
+    this.remotes.forEach((r) => { if (!r.has || !r.av.root.visible) return; const p = r.av.root.position; if (r.near) { { const my = p.y - (r.mountH || 0); hp.hand(p.x + r.h[0], my + r.h[1], p.z + r.h[2], HAND_R, rewardFor(r.av.look.skin)?.fur || r.av.look.fur); hp.hand(p.x + r.h[3], my + r.h[4], p.z + r.h[5], HAND_R, rewardFor(r.av.look.skin)?.fur || r.av.look.fur); } } if (perf.shadows && r.near) hp.blob(p.x, W.floorAt(p.x, p.y + 0.3, p.z), p.z, 0.34); });
     for (const n of this.npcs) { if (!n.near) continue; const p = n.av.root.position, av = n.av; av.procHands(_v, _v2);
       if (n.spar && n.state !== 'idle' && n.state !== 'ko') { const c = Math.cos(av.root.rotation.y), sn = Math.sin(av.root.rotation.y), up = n.state === 'windup' ? 1.15 : n.state === 'strike' ? 0.85 : 0.8, fwd = n.state === 'windup' ? -0.1 : n.state === 'strike' ? 0.75 : 0.3; _v.set(p.x + c * 0.3 - sn * fwd, p.y + up, p.z - sn * 0.3 - c * fwd); _v2.set(p.x - c * 0.3 - sn * fwd, p.y + up, p.z + sn * 0.3 - c * fwd); }
       hp.hand(_v.x, _v.y, _v.z, HAND_R, av.look.fur); hp.hand(_v2.x, _v2.y, _v2.z, HAND_R, av.look.fur); if (perf.shadows) hp.blob(p.x, n.y, p.z, 0.34); }
@@ -512,7 +525,7 @@ export const G = {
   },
   // ---------- seu próprio gato (visível em 2ª e 3ª pessoa) ----------
   _self(dt) {
-    const P = this.player; if (!this.selfCat) { this.selfCat = new CatAvatar(S.look, S.name, { noTag: true }); this.scene.add(this.selfCat.root); on('look', () => this.selfCat.setLook(S.look)); }
+    const P = this.player; if (!this.selfCat) { this.selfCat = new CatAvatar(S.look, S.name, { noTag: true, tracked:true }); this.scene.add(this.selfCat.root); on('look', () => this.selfCat.setLook(S.look)); }
     P.eye = EYE * AGE_EYE[clamp(S.look.age | 0, 0, 2)] + mounts.height(); // filhotes e adolescentes enxergam mais baixo
     const av = this.selfCat; av.root.visible = P.viewMode !== 1; if (!av.root.visible) return;
     av.root.position.copy(P.pos); av.root.position.y += mounts.height(); av.root.rotation.y = P.bodyYaw; av.speed = av.speed * 0.8 + P.speed * 0.2; av.grounded = P.grounded || P.wasTouching; av.blocking = P.block; av.headYaw = angDiff(P.bodyYaw, P.headYaw); av.headPitch = 0;

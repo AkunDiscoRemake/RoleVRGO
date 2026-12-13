@@ -47,14 +47,42 @@
     #lobby { padding: 194px 12px 20px; justify-content: center; }
     .card { border-radius: 20px; }
   }
+  #lobby { background:transparent; padding:clamp(14px,2.8vw,42px); font-family:"Trebuchet MS",system-ui,sans-serif }
+  #lobby .card { background:#292053f7; border:3px solid #fff4ee; border-radius:32px; box-shadow:0 9px #57368d,0 22px 60px #48297455; padding:22px 26px }
+  .lobby-logo { display:flex; align-items:center; gap:18px; font-size:clamp(29px,4.2vw,48px); letter-spacing:-.05em; text-shadow:0 4px #8051ca }
+  .lobby-logo img { width:74px; transform:rotate(-6deg); border:3px solid #ffdf95; border-radius:23px }
+  .lobby-logo span span {color:#64f0d5}
+  #lobby .lobby-feature {background:#463571; border:0; border-radius:15px; color:#ffe6ac}
+  #lobby label {color:#e6dcff; text-transform:none; font-size:15px; letter-spacing:0}
+  #lobby input,#lobby select {background:#201944; border-color:#635797; border-radius:15px}
+  #lobby input::placeholder {color:#c5bde0}
+  .room,.mini,.chip {background:#544590; border-radius:14px}
+  #lobby button {font-family:inherit; transition:transform .16s,filter .16s}
+  #lobby button:enabled:hover {transform:translateY(-2px); filter:brightness(1.1)}
+  #lobby button:enabled:active {transform:translateY(2px)}
+  #lobby .big {border-radius:24px;box-shadow:inset 0 -4px #25145040; padding:14px}
+  #play:enabled {background:#65f1cd}
+  #lobby .big:disabled {background:#453970; color:#d7ceef}
+  #lobby summary {color:#ffdb98;font-size:18px}
+  #hint {background:#221b4be6;border-radius:18px;width:fit-content;max-width:96%;margin:auto;padding:6px 12px;color:white}
+  @media(max-width:900px){#lobby{padding:194px 10px 22px}#lobby .card{padding:18px 15px}.lobby-logo img{width:55px}}
+  @media(prefers-reduced-motion:no-preference){
+    .card,details[open] .row {animation:rise .32s ease-out}
+    @keyframes rise {from{opacity:0;transform:translateY(12px)}}
+    #play:disabled {animation:pulse 1.3s infinite alternate}
+    @keyframes pulse {to{box-shadow:inset 0 -4px #69f5da}}
+  }
+  #lobby.booting .lobby-logo:after {content:"";width:18px;height:18px;border:4px solid #6456aa;border-top-color:#77ffdb;border-radius:50%;margin-left:auto;animation:spin .85s linear infinite}
+  @keyframes spin {to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){#lobby.booting .lobby-logo:after {animation:none}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="lobby"><div class="card">
-  <h1 class="lobby-logo"><img src="assets/rolevrgo-logo.jpg" alt="RoleVRGO" width="1280" height="1278"></h1>
+<div id="lobby" class="booting"><div class="card">
+  <h1 class="lobby-logo"><img src="assets/rolevrgo-logo.jpg" alt="RoleVRGO" width="1280" height="1278"><span aria-hidden="true">Role<span>VR</span>GO</span></h1>
   <div class="sub">Mundo multiplayer VR de gatos — Gorilla Locomotion, luta, mineração e roleplay. Feito para Oculus Go e Meta Quest.</div>
-  <p class="lobby-feature">🌌 Na Vila, entre no portal do Cânion da Aurora.</p>
+  <p class="lobby-feature">✨ Festival dos Bigodes · Abra Mapa → Festival para jogar e ganhar skins.</p>
   <label for="name">Nome do seu gato</label>
   <input id="name" maxlength="16" autocomplete="off">
   <div id="admRow" style="display:none"><label for="admPw">Senha de admin</label><input id="admPw" type="password" autocomplete="current-password"><div id="admMsg" style="font-size:13px;color:#ffd76a;margin-top:4px">Nome reservado: digite a senha de admin (só na primeira vez neste aparelho).</div><button class="mini" id="admUnlock" type="button">Ativar admin</button></div>
@@ -85,7 +113,7 @@
   <button class="big" id="studioBtn" disabled style="background:linear-gradient(90deg,#6a3ad0,#3a6ad0)">🛠 RoleVRGO Studio (criar jogos, scripts e mods)</button>
   <button class="big" id="card" style="background:#4a5cc8" disabled>📱 VR Box / Cardboard (celular)</button>
   <label style="text-transform:none;font-size:14px;color:#dde;display:flex;gap:8px;align-items:center"><input type="checkbox" id="ht" style="width:22px;height:22px"> Rastrear minhas mãos pela câmera (MediaPipe) no VR Box</label>
-  <div id="status">Carregando...</div>
+  <div id="status" role="status">Carregando...</div>
   <small>Sem cadastro: seu progresso fica ligado a este aparelho. Assets e sons: Kenney.nl (CC0). Criado por hark, programado com Claude (Anthropic) 🤖💛</small>
   <div style="margin-top:8px;font-size:14px"><a href="lancamento/" style="color:#bfe6ff">Sobre o jogo</a> · <a id="dlApp" href="baixar/" style="color:#bfe6ff">📥 Baixar app (Android / Windows)</a></div>
 </div></div>
@@ -101,6 +129,6 @@ if (!Promise.allSettled) Promise.allSettled = function (ps) { return Promise.all
 if (!self.queueMicrotask) self.queueMicrotask = function (f) { Promise.resolve().then(f); };
 if (!String.prototype.padStart) String.prototype.padStart = function (n, c) { var s = String(this); c = c || ' '; while (s.length < n) s = c + s; return s; };
 </script>
-<script src="dist/game.js?v=cat-v3" onerror="document.getElementById('status').textContent='Não foi possível baixar o jogo. Recarregue a página.';document.getElementById('vr').textContent='VR indisponível';"></script>
+<script src="dist/game.js?v=festival-1" onerror="document.getElementById('status').textContent='Não foi possível baixar o jogo. Recarregue a página.';document.getElementById('vr').textContent='VR indisponível';"></script>
 </body>
 </html>

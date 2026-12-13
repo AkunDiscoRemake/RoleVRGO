@@ -1,3 +1,5 @@
+import { loadFisher } from './fisher.js';
+import { garden } from './palette.js';
 import * as THREE from 'three';
 
 // ---------- Modelos Kenney pré-processados (cores por vértice) ----------
@@ -11,7 +13,8 @@ export async function loadModels(onProgress) {
   };
   const [j, b] = await Promise.all([
     get('assets/models.json').then((r) => r.json()),
-    get('assets/models.bin').then((r) => r.arrayBuffer())
+    get('assets/models.bin').then((r) => r.arrayBuffer()),
+    get('assets/fisher.bin').then(loadFisher).catch(e=>console.warn('Pescador',e))
   ]);
   index = j; bin = b; if (onProgress) onProgress();
 }
@@ -41,16 +44,18 @@ export function modelRaw(key) {
   return m.raw;
 }
 // Geometria Three independente (para instancing e objetos dinâmicos).
-export function modelGeometry(key) {
-  if (geoCache[key]) return geoCache[key];
-  const r = modelRaw(key); if (!r) return new THREE.BoxGeometry(0.5, 0.5, 0.5);
+export function modelGeometry(key, theme) {
+  const cacheKey = theme ? key+'@'+theme[2]+':'+theme[3] : key;
+  if (geoCache[cacheKey]) return geoCache[cacheKey];
+  const source = modelRaw(key);
+  const r = source && garden(key, source, theme, 0); if (!r) return new THREE.BoxGeometry(0.5, 0.5, 0.5);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(r.nrm, 3, true));
   g.setAttribute('color', new THREE.BufferAttribute(r.col, 3, true));
   g.setIndex(new THREE.BufferAttribute(r.idx, 1));
   g.computeBoundingSphere();
-  g.userData.shared = true; geoCache[key] = g;
+  g.userData.shared = true; geoCache[cacheKey] = g;
   return g;
 }
 

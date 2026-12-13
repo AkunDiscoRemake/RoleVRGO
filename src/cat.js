@@ -1,3 +1,6 @@
+import { rewardFor, adorn } from './rewards.js';
+import { addFisher, fisherAtlas } from './fisher.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 import { clamp } from './util.js';
 import sculpt from './cat-sculpt.json';
@@ -15,7 +18,8 @@ export const AGES = ['Adulto', 'Adolescente', 'Filhote'];
 export const CAT_MODEL_STYLES = [
   { id: 'classic', name: 'Clássico' },
   { id: 'sculpt', name: 'Esculpido 3D' },
-  { id: 'v3', name: 'Modelo V3' }
+  { id: 'v3', name: 'Modelo V3' },
+  { id: 'echo', name: 'Estelar' }
 ];
 export const AGE_SCALE = [1, 0.8, 0.6], AGE_HEAD = [1, 1.12, 1.32], AGE_EYE = [1, 0.86, 0.68];
 export const OUTFITS = ['Nenhuma', 'Suéter de flocos', 'Suéter listrado', 'Suéter natalino', 'Moletom', 'Camiseta', 'Vestido', 'Macacão', 'Jaleco', 'Uniforme escolar', 'Pijama', 'Avental de chef', 'Uniforme policial', 'Uniforme de bombeiro', 'Avental de vendedor'];
@@ -40,7 +44,9 @@ export const SPECIAL_SKINS = [
   { id: 'eclipse-vip', n: '◆ Eclipse Real', admin: true, fur: '#292540', fur2: '#7e466d', eyes: '#ff6ca8', cloth: '#231a39', trim: '#985ed6', glow: '#ff7396' }
 ];
 export function canWearSkin(skin, level, isAdmin) { return skin.admin ? !!isAdmin : level >= skin.level; }
-export function allowedSkin(id, level, isAdmin) {
+export function allowedSkin(id, level, isAdmin, achievements) {
+  const award=rewardFor(id);
+  if(award)return Array.isArray(achievements) && achievements.includes(award.ach) ? id : '';
   const skin = SPECIAL_SKINS.find((s) => s.id === id);
   return skin && canWearSkin(skin, level, isAdmin) ? skin.id : '';
 }
@@ -56,7 +62,7 @@ export function defaultLook(seed) {
 export function cleanLook(l) {
   const d = defaultLook(0.3); l = l || {};
   const hex = (v, f) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : f);
-  return { fur: hex(l.fur, d.fur), fur2: hex(l.fur2, d.fur2), pattern: clamp(l.pattern | 0, 0, PATTERNS.length - 1), eyes: hex(l.eyes, d.eyes), hat: clamp(l.hat | 0, 0, HATS.length - 1), acc: clamp(l.acc | 0, 0, 11), age: clamp(l.age | 0, 0, 2), outfit: clamp(l.outfit | 0, 0, OUTFITS.length - 1), laser: clamp(l.laser | 0, 0, LASERS.length - 1), inf: l.inf ? 1 : 0, angel: l.angel ? 1 : 0, skin: SPECIAL_SKINS.some((s) => s.id === l.skin) ? l.skin : '', modelStyle: CAT_MODEL_STYLES.some((style) => style.id === l.modelStyle) ? l.modelStyle : 'sculpt' };
+  return { fur: hex(l.fur, d.fur), fur2: hex(l.fur2, d.fur2), pattern: clamp(l.pattern | 0, 0, PATTERNS.length - 1), eyes: hex(l.eyes, d.eyes), hat: clamp(l.hat | 0, 0, HATS.length - 1), acc: clamp(l.acc | 0, 0, 11), age: clamp(l.age | 0, 0, 2), outfit: clamp(l.outfit | 0, 0, OUTFITS.length - 1), laser: clamp(l.laser | 0, 0, LASERS.length - 1), inf: l.inf ? 1 : 0, angel: l.angel ? 1 : 0, skin: rewardFor(l.skin) || SPECIAL_SKINS.some((s) => s.id === l.skin) ? l.skin : '', modelStyle: CAT_MODEL_STYLES.some((style) => style.id === l.modelStyle) ? l.modelStyle : 'sculpt' };
 }
 
 const _c = new THREE.Color();
@@ -157,6 +163,10 @@ class Builder {
     g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(this.part), 2));
     g.setAttribute('aPivot', new THREE.BufferAttribute(new Float32Array(this.piv), 3));
     g.setAttribute('aBlend', new THREE.BufferAttribute(new Float32Array(this.blend), 1));
+    if(this.uv){
+      while(this.uv.length<this.pos.length/3*2)this.uv.push(.75,.75);
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
+    }
     g.setIndex(this.idx);
     g.boundingSphere = big ? new THREE.Sphere(new THREE.Vector3(0, 1.5, -2), 6) : new THREE.Sphere(new THREE.Vector3(0, 0.7, 0), 1.25);
     return g;
@@ -206,7 +216,10 @@ function classicAngelGeos() {
 export function buildCatGeometry(look, extra) {
   const burnt = !!(extra && extra.burnt); look = cleanLook(look);
   const special = SPECIAL_SKINS.find((s) => s.id === look.skin);
-  const angel = !!look.angel && !special;
+  const award=rewardFor(look.skin);
+  const angel = !!look.angel && !special && !award;
+  if(award)look={...look,fur:award.fur,fur2:award.fur2,eyes:award.fur2,pattern:1,hat:award.hat,
+    outfit:award.outfit,laser:0,acc:0,modelStyle:'sculpt'};
   if (angel) look = Object.assign({}, look, ANGEL_LOOK);
   if (special) look = Object.assign({}, look, { fur: special.fur, fur2: special.fur2, eyes: special.eyes, pattern: 1, hat: 0, acc: 0, outfit: 0, laser: 0 });
   if (look.pattern === 6) look = Object.assign({}, look, { fur: '#e2bf8e', fur2: '#efd6b0' }); if (look.pattern === 7) look = Object.assign({}, look, { fur: '#2b272a', fur2: '#f2eee8', eyes: '#5a4030' }); /* 🐶 homenagem ao cachorrinho de um jogador (filhote enrugado cor de areia) */
@@ -215,8 +228,38 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if (b.classic) {
+  if (award?.kind==='fisher' && addFisher(b,extra?.tracked)) {
+    // O modelo completo já inclui o figurino.
+  } else if (b.classic) {
     buildClassicBody(b, look, angel, NECK, { pt, LZ, fur, dark, f2, pink, eye, black, legC, pawC });
+  } else if (look.modelStyle === 'echo' && !look.inf && !LZ && pt<6) {
+    const round=(w,h,d,x,y,z,r,c,part=0,pivot=[0,0,0])=>
+      b.add(new RoundedBoxGeometry(w,h,d,1,r).translate(x,y,z),c,part,pivot);
+    round(.385,.49,.31,0,.536,0,.115,coatColor(pt,fur,f2,false));
+    round(.525,.419,.41,0,.962,-.012,.124,coatColor(pt,fur,f2,true),1,NECK);
+    for(const s of [-1,1]){
+      const hip=[s*.1,.35,0],leg=s<0?2:3;
+      round(.158,.284,.16,s*.1,.208,0,.062,legC,leg,hip);
+      round(.175,.119,.228,s*.1,.06,-.025,.052,pawC,leg,hip);
+      for(const inside of [false,true]){
+        const ear=new THREE.ConeGeometry(inside?.073:.116,inside?.145:.212,5);
+        ear.rotateZ(-s*.25);ear.translate(s*.172,inside?1.165:1.191,inside?-.115:-.04);
+        b.add(ear,inside?pink:fur,1,NECK);
+      }
+      const x=s*.114;
+      b.oval(.049,.065,.016,x,.994,-.218,black,6,NECK);
+      b.oval(.032,.033,.009,x,.976,-.231,eye,6,NECK);
+      b.oval(.016,.017,.006,x-.011,1.018,-.234,[255,255,249],6,NECK);
+      b.oval(.036,.014,.01,s*.168,.917,-.21,pink,1,NECK);
+      b.oval(.034,.011,.01,s*.023,.892,-.221,black,1,NECK,s*.33);
+    }
+    b.oval(.022,.014,.012,0,.917,-.222,pink,1,NECK);
+    const curve=new THREE.CatmullRomCurve3([[0,.39,.1],[.12,.46,.33],[.21,.65,.39],[.15,.77,.38]].map(p=>new THREE.Vector3(...p)));
+    b.add(new THREE.TubeGeometry(curve,10,.057,7,false),(x,y)=>y>.64?f2:fur,4,[0,.39,.1],'tail');
+    b.add(new THREE.SphereGeometry(.057,7,5).translate(.15,.77,.38),f2,4,[0,.39,.1],'tail');
+    b.accW=2;outfit(b,angel?15:look.outfit);b.accW=0;
+    round(.378,.125,.319,0,.723,0,.055,[228,70,129]);
+    b.add(new THREE.OctahedronGeometry(.062).translate(0,.665,-.178),[255,212,80],0,[0,0,0]);
   } else if (look.modelStyle === 'v3') {
     buildV3Body(b, pt, fur, f2, pawC, NECK);
     b.accW = 2; outfit(b, angel ? 15 : look.outfit); b.accW = 0;
@@ -238,7 +281,10 @@ export function buildCatGeometry(look, extra) {
     collar.rotateX(Math.PI / 2); collar.scale(1.02, 1, 0.94); collar.translate(0, 0.735, 0);
     b.add(collar, special ? rgb(special.trim) : [194, 65, 88], 0, [0, 0, 0]);
     b.oval(0.026, 0.031, 0.014, 0, 0.698, -0.16, [235, 185, 75]);
-    b.oval(0.017, 0.007, 0.004, 0, 0.704, -0.174, [255, 230, 144]);
+    for (const side of [-1,1]) {
+      b.oval(.032,.016,.016,side*.027,.72,-.165,special?rgb(special.trim):[255,104,150],0,[0,0,0],side*.32,7);
+    }
+    b.oval(.014,.014,.006,0,.706,-.175,[255,238,166]);
     faceDetails(b, pt, { dark, eye, black, pink }, NECK, !LZ && !look.inf, !look.inf);
     if (LZ) { // olhos de laser: olhos brilhando (parte 5 = acompanha a cabeça e não recebe sombra) + feixes
       b.box(0.09, 0.1, 0.02, -0.11, 0.99, -0.205, LZ, 5, NECK); b.box(0.09, 0.1, 0.02, 0.11, 0.99, -0.205, LZ, 5, NECK);
@@ -284,6 +330,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 10) { for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; b.box(0.045, 0.045, 0.045, Math.sin(a) * 0.19, 0.71 - Math.cos(a) * 0.03, -Math.cos(a) * 0.16, white, 0); } }
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
+  if(award && award.kind!=='fisher')adorn(b,award,rgb);
   if (special) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca
@@ -384,11 +431,11 @@ function faceDetails(b, pattern, c, neck, normalEyes, friendly) {
   for (const side of [-1, 1]) {
     if (normalEyes) {
       const x = side * 0.105, tilt = -side * 0.105;
-      b.oval(0.056, 0.049, 0.028, x, 0.987, -0.193, c.dark, 6, neck, tilt, 12);
-      b.oval(0.046, 0.041, 0.023, x, 0.987, -0.204, [246, 235, 225], 6, neck, tilt, 12);
-      b.oval(0.030, 0.038, 0.013, x - side * 0.005, 0.988, -0.221, c.eye, 6, neck, tilt, 12);
-      b.oval(dog ? 0.014 : 0.011, 0.029, 0.007, x - side * 0.005, 0.99, -0.230, c.black, 6, neck, tilt, 8);
-      b.oval(0.008, 0.008, 0.004, x - 0.010, 1.004, -0.236, [255, 255, 255], 6, neck, 0, 6);
+      b.oval(0.061, 0.056, 0.028, x, 0.987, -0.193, c.dark, 6, neck, tilt, 12);
+      b.oval(0.052, 0.048, 0.023, x, 0.987, -0.204, [246, 235, 225], 6, neck, tilt, 12);
+      b.oval(0.039, 0.045, 0.013, x - side * 0.005, 0.988, -0.221, c.eye, 6, neck, tilt, 12);
+      b.oval(dog ? 0.022 : 0.018, 0.029, 0.007, x - side * 0.005, 0.99, -0.230, c.black, 6, neck, tilt, 8);
+      b.oval(0.012, 0.012, 0.005, x - 0.010, 1.004, -0.236, [255, 255, 255], 6, neck, 0, 6);
     }
     if (!friendly) continue;
     if (!dog) for (let i = 0; i < 3; i++) {
@@ -477,7 +524,7 @@ function makeCatMaterial() {
     ].join('\n'));
   };
   m.customProgramCacheKey = () => 'rvcat-baked-sculpt';
-  const prev = m.onBeforeCompile; m.onBeforeCompile = (sh) => { prev(sh); sh.fragmentShader = 'varying float vGlow;\nvarying float vMelt;\nuniform float uInfect;\nuniform float uBurnt;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.5, 0.2))) * vec3(0.32, 0.27, 0.24), uBurnt);\noutgoingLight = mix(outgoingLight, outgoingLight * vec3(0.5, 1.0, 0.3) + vec3(0.03, 0.08, 0.0), vMelt * 0.85);\noutgoingLight = mix(outgoingLight, vColor * 1.5 + 0.12, vGlow);\nfloat rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);\noutgoingLight += rim * (1.0 - vGlow) * mix(vec3(0.3, 0.285, 0.255), vec3(0.2, 0.6, 0.08), uInfect);\n#include <opaque_fragment>'); }; // contorno de luz: destaca os gatos em qualquer cenário
+  const prev = m.onBeforeCompile; m.onBeforeCompile = (sh) => { prev(sh); sh.fragmentShader = 'varying float vGlow;\nvarying float vMelt;\nuniform float uInfect;\nuniform float uBurnt;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.3, 0.5, 0.2))) * vec3(0.32, 0.27, 0.24), uBurnt);\noutgoingLight = mix(outgoingLight, outgoingLight * vec3(0.5, 1.0, 0.3) + vec3(0.03, 0.08, 0.0), vMelt * 0.85);\noutgoingLight = mix(outgoingLight, vColor * 1.5 + 0.12, vGlow);\nfloat rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 3.0);\noutgoingLight = mix(outgoingLight, vColor, 0.13 * (1.0 - uInfect) * (1.0 - vGlow)); outgoingLight += rim * (1.0 - vGlow) * mix(vec3(0.46, 0.265, 0.395), vec3(0.2, 0.6, 0.08), uInfect);\n#include <opaque_fragment>'); }; // contorno de luz: destaca os gatos em qualquer cenário
   return m;
 }
 
@@ -491,7 +538,7 @@ export class HandPool {
     this.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.mesh);
     const sg = new THREE.CircleGeometry(1, 10); sg.rotateX(-Math.PI / 2);
-    this.shadow = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }), max);
+    this.shadow = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ color: 0x431966, transparent: true, opacity: 0.33, depthWrite: false }), max);
     this.shadow.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.shadow.frustumCulled = false; this.shadow.count = 0; this.shadow.renderOrder = 2;
     scene.add(this.shadow);
     this._m = new THREE.Matrix4(); this._c = new THREE.Color();
@@ -515,7 +562,7 @@ export class CatAvatar {
     this.look = cleanLook(look); this.name = name || 'Gato'; this.isNPC = !!opts.npc; this.tagColor = opts.tagColor || '#ffffff';
     this.root = new THREE.Group();
     this.mat = makeCatMaterial(); this.u = this.mat.userData.u;
-    this.extra = {}; this.mesh = new THREE.Mesh(buildCatGeometry(this.look), this.mat); this.mesh.castShadow = !this.look.laser;
+    this.extra = {tracked:!!opts.tracked}; this.mesh = new THREE.Mesh(buildCatGeometry(this.look,this.extra), this.mat); this._skinMaterial();this.mesh.castShadow = !this.look.laser;
     this.root.add(this.mesh);
     this.baseScale = opts.scale || 1; this.scale = this.baseScale * AGE_SCALE[this.look.age] * (this.look.inf ? 1.1 : 1); this.root.scale.setScalar(this.scale);
     this.h1 = new THREE.Vector3(); this.h2 = new THREE.Vector3(); this.handsVisible = true;
@@ -545,6 +592,14 @@ export class CatAvatar {
     if (this.sub) { g.font = 'bold 16px sans-serif'; g.fillStyle = this.isNPC ? '#ffd76a' : '#bfe6ff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 3; g.strokeText(this.sub, 128, 84); g.fillText(this.sub, 128, 84); }
     this.tag.material.map.needsUpdate = true;
   }
+  _skinMaterial(){
+    const textured=!!this.mesh.geometry.attributes.uv;
+    if(textured===!!this.mat.map)return;
+    this.mat.map=textured?fisherAtlas():null;
+    this.mat.alphaTest=textured ? .45 : 0;
+    this.mat.side=textured?THREE.DoubleSide:THREE.FrontSide;
+    this.mat.needsUpdate=true;
+  }
   setBurnt(v) { v = !!v; if (!!this.extra.burnt === v) return; this.extra.burnt = v; this.mesh.geometry.dispose(); this.mesh.geometry = buildCatGeometry(this.look, this.extra); }
   _angel() {
     const want = !!this.look.angel && !this.look.skin;
@@ -558,7 +613,7 @@ export class CatAvatar {
     const kb = new THREE.Mesh(classic ? _classicKbGeo : _kbGeo, _angelMat); kb.position.set(0, 0.5, -0.42); kb.rotation.x = -0.35; kb.frustumCulled = false; g.add(kb);
     this.angel = { g, W, kb, style }; this.root.add(g);
   }
-  setLook(look) { this.look = cleanLook(look); this.mesh.geometry.dispose(); this.mesh.geometry = buildCatGeometry(this.look, this.extra); this.mesh.castShadow = !this.look.laser; this.scale = this.baseScale * AGE_SCALE[this.look.age] * (this.look.inf ? 1.1 : 1); this.root.scale.setScalar(this.scale); if (this.tag) this.tag.position.y = this.look.skin ? 1.88 : 1.62; this._angel(); }
+  setLook(look) { this.look = cleanLook(look); this.mesh.geometry.dispose(); this.mesh.geometry = buildCatGeometry(this.look, this.extra); this._skinMaterial();this.mesh.castShadow = !this.look.laser; this.scale = this.baseScale * AGE_SCALE[this.look.age] * (this.look.inf ? 1.1 : 1); this.root.scale.setScalar(this.scale); if (this.tag) this.tag.position.y = this.look.skin ? 1.88 : 1.62; this._angel(); }
   setName(name, sub) { this.name = name; if (sub != null) this.sub = sub; this.drawTag(); }
   say(text, secs) { this.bubble = text; this.bubbleT = secs || 5; this.drawTag(); }
   setEmote(id) { this.emote = id; this.emoteT = 0; const e = EMOTES.find((x) => x.id === id); if (e && id !== 3 && id !== 4) this.say(e.icon, 2.5); }

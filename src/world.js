@@ -1,3 +1,4 @@
+import { garden } from './palette.js';
 import * as THREE from 'three';
 import { modelRaw } from './assets.js';
 
@@ -9,7 +10,7 @@ function detailTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'); const id = g.createImageData(64, 64);
   let s = 1234567;
-  for (let i = 0; i < 64 * 64; i++) { s = (Math.imul(s, 1103515245) + 12345) | 0; const v = 222 + ((s >>> 16) & 15) + (((i % 64) ^ ((i / 64) | 0)) & 8 ? 6 : 0); id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = Math.min(255, v); id.data[i * 4 + 3] = 255; }
+  for (let i = 0; i < 64 * 64; i++) { s = (Math.imul(s, 1103515245) + 12345) | 0; const v = 244 + ((s >>> 16) & 3) + (((i % 64) ^ ((i / 64) | 0)) & 8 ? 6 : 0); id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = Math.min(255, v); id.data[i * 4 + 3] = 255; }
   g.putImageData(id, 0, 0);
   groundTex = new THREE.CanvasTexture(c); groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.magFilter = THREE.NearestFilter;
   return groundTex;
@@ -146,7 +147,13 @@ export class World {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = (i / segs - 0.5) * size, z = (j / segs - 0.5) * size, h = this.heightFn(x, z), k = j * n + i;
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 3; uv[k * 2 + 1] = z / 3;
-      colorFn(x, z, h, c); col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
+      colorFn(x, z, h, c);
+      if (this.theme) {
+        const lawn = c[1] > c[0]*1.13 && c[1] > c[2]*1.25;
+        const target = lawn ? [52,224,159] : [255,196,188];
+        const k = lawn ? .58 : .11;
+        for(let a=0;a<3;a++) c[a] += (target[a]-c[a])*k;
+      } col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
     }
     const idx = new Uint16Array(segs * segs * 6); let o = 0;
     for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) { const a = j * n + i, b = a + 1, d = a + n, e = d + 1; idx[o++] = a; idx[o++] = d; idx[o++] = b; idx[o++] = b; idx[o++] = d; idx[o++] = e; }
@@ -160,7 +167,7 @@ export class World {
   }
   addWater(y, color, mul, opacity) {
     this.waterY = y; const sz = this.size * (mul || 1), seg = 28;
-    const mat = new THREE.MeshBasicMaterial({ color: color || 0x3a8fd0, transparent: true, opacity: opacity || 0.84, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: this.theme ? this.theme[4] : color || 0x3a8fd0, transparent: true, opacity: opacity || 0.84, side: THREE.DoubleSide });
     this.waterU = { uTime: { value: 0 } };
     mat.onBeforeCompile = (sh) => { // ondas, reflexo do céu em ângulo rasante (fresnel) e cintilação do sol
       sh.uniforms.uTime = this.waterU.uTime;
@@ -168,9 +175,9 @@ export class World {
       sh.fragmentShader = 'uniform float uTime;\nvarying float vWave;\nvarying vec3 vWw;\n' + sh.fragmentShader.replace('#include <color_fragment>', [
         '#include <color_fragment>',
         'vec3 wv3 = cameraPosition - vWw; float wd = length(wv3); float wf = pow(1.0 - abs(wv3.y) / max(wd, 0.001), 3.0);',
-        'diffuseColor.rgb += vec3(0.16, 0.18, 0.2) * smoothstep(0.55, 1.1, vWave) + vec3(-0.05, -0.03, 0.0) * smoothstep(-0.4, -1.1, vWave);',
+        'diffuseColor.rgb += vec3(0.16, 0.18, 0.2) * smoothstep(0.55, 1.1, vWave) + vec3(-0.05, -0.03, 0.0) * (1.0 - smoothstep(-1.1, -0.4, vWave));',
         'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.96, 1.0), wf * 0.55);',
-        'float wg = pow(max(sin(vWw.x * 1.9 + uTime * 2.1) * sin(vWw.z * 2.3 - uTime * 1.6), 0.0), 22.0) * clamp(1.5 - wd * 0.02, 0.0, 1.0);',
+        'float wg = smoothstep(0.80, 0.95, vWave) * clamp(1.5 - wd * 0.02, 0.0, 1.0);',
         'diffuseColor.rgb += vec3(wg) * 0.6; diffuseColor.a = clamp(diffuseColor.a + wf * 0.14 + wg * 0.3, 0.0, 1.0);'].join('\n'));
     };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz, seg, seg), mat);
@@ -187,7 +194,8 @@ export class World {
     const ck = Math.floor((x + this.half) / CH) + ',' + Math.floor((z + this.half) / CH);
     let ch = this.chunks.get(ck);
     if (!ch) { ch = { main: [], detail: [], meshes: null, cx: (Math.floor((x + this.half) / CH) + 0.5) * CH - this.half, cz: (Math.floor((z + this.half) / CH) + 0.5) * CH - this.half, state: 0 }; this.chunks.set(ck, ch); }
-    (opts.detail ? ch.detail : ch.main).push({ raw, x, y, z, sx, sy, sz, ry, tint: opts.tint || null });
+    (opts.detail ? ch.detail : ch.main).push({ raw: garden(key, raw, this.theme, Math.abs(Math.floor(x*11+z*17))%3),
+      pastel: this.theme && /^(town|fur|castle|holiday|dungeon|grave|pirate|space|survival)\//.test(key), x, y, z, sx, sy, sz, ry, tint: opts.tint || null });
     const b = raw.b, cos = Math.cos(ry), sin = Math.sin(ry);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = 0; i < 4; i++) { const lx = (i & 1 ? b[3] : b[0]) * sx, lz = (i & 2 ? b[5] : b[2]) * sz; const wx = lx * cos + lz * sin, wz = -lx * sin + lz * cos; if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wz < z0) z0 = wz; if (wz > z1) z1 = wz; }
@@ -220,6 +228,13 @@ export class World {
           const sh = ao ? 0.7 + 0.3 * Math.min(1, (P[i * 3 + 1] - y0) * ao) : 1;
           if (t) { col[k] = Math.min(255, C[i * 3] * t[0] * sh); col[k + 1] = Math.min(255, C[i * 3 + 1] * t[1] * sh); col[k + 2] = Math.min(255, C[i * 3 + 2] * t[2] * sh); }
           else { col[k] = C[i * 3] * sh; col[k + 1] = C[i * 3 + 1] * sh; col[k + 2] = C[i * 3 + 2] * sh; }
+          if(it.pastel){
+            const lift = .04 + .11 * Math.max(0, N[i*3+1]/127);
+            const tone = this.theme[3];
+            col[k] += ((tone>>16)-col[k])*lift;
+            col[k+1] += ((tone>>8&255)-col[k+1])*lift;
+            col[k+2] += (245-col[k+2])*.09;
+          }
         }
         for (let i = 0; i < r.i; i++) idx[io + i] = I[i] + vo;
         vo += r.v; io += r.i;

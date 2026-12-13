@@ -15,6 +15,7 @@ import { weather } from './weather.js';
 import { mounts } from './mounts.js';
 import { jobs } from './jobs.js';
 import { gp } from './gp.js';
+import { rewards } from './rewards.js';
 import { CatAvatar, defaultLook, cleanLook, FUR_COLORS, EYE_COLORS, PATTERNS, AGES, PRESETS, SPECIAL_SKINS, canWearSkin, allowedSkin, CAT_MODEL_STYLES } from './cat.js';
 import { store, emit, on } from './util.js';
 import { touch } from './touch.js';
@@ -50,6 +51,7 @@ perf.onApply((p) => {
 });
 
 // ---------- prévia do gato no lobby ----------
+import { postcard } from "./postcard.js";
 const pv = new THREE.Scene();
 pv.background = new THREE.Color(0x1a2646);
 pv.add(new THREE.HemisphereLight(0xe4fffd, 0x654977, 2.35));
@@ -59,19 +61,25 @@ const rim = new THREE.DirectionalLight(0x83d7ff, 1.55);
 rim.position.set(-2, 2, -4); pv.add(rim);
 const stage = new THREE.Group();
 pv.add(stage);
-const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.17, 48), new THREE.MeshLambertMaterial({ color: 0x485c91 }));
+const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.17, 48), new THREE.MeshLambertMaterial({ color: 0x834bb8 }));
 plinth.position.y = -0.1; stage.add(plinth);
-const stageHalo = new THREE.Mesh(new THREE.RingGeometry(0.74, 0.76, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x93f4d2, side: THREE.DoubleSide }));
+const stageHalo = new THREE.Mesh(new THREE.RingGeometry(0.74, 0.76, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe697, side: THREE.DoubleSide }));
 stageHalo.position.y = -0.01; stage.add(stageHalo);
+for (const [radius,y,color] of [[.78,-.04,0xffeb9d],[.84,-.15,0xff6996]]) {
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(radius,.032,6,48),new THREE.MeshBasicMaterial({color}));
+  trim.rotation.x=Math.PI/2; trim.position.y=y; stage.add(trim);
+}
 const pcam = new THREE.PerspectiveCamera(40, 1, 0.1, 20); pcam.position.set(0, 0.85, 3.4); pcam.lookAt(0, 0.62, 0);
 let look = cleanLook(store.get('look', null) || defaultLook()); let pcat = null;
-function setPreview() { if (pcat) { stage.remove(pcat.root); pcat.dispose(); } pcat = new CatAvatar({ ...look, skin: allowedSkin(look.skin, S.d && S.d.level, admin.is) }, '', { noTag: true }); stage.add(pcat.root); }
+function setPreview() { if (pcat) { stage.remove(pcat.root); pcat.dispose(); } pcat = new CatAvatar({ ...look, skin: allowedSkin(look.skin, S.d && S.d.level, admin.is, S.d?.ach) }, '', { noTag: true }); stage.add(pcat.root); }
 function layoutPreview() {
   const narrow = innerWidth <= 900;
   const pixelsToWorld = 2 * 3.4 * Math.tan(THREE.MathUtils.degToRad(pcam.fov / 2)) / innerHeight;
   stage.position.set(narrow ? 0 : innerWidth * 0.27 * pixelsToWorld, narrow ? (innerHeight / 2 - 148) * pixelsToWorld + 0.6 : 0, 0);
   stage.scale.setScalar(narrow ? 97 * pixelsToWorld : Math.min(1, innerWidth * 0.20 * pixelsToWorld));
   pcam.aspect = innerWidth / innerHeight;
+  if (pv.background.isTexture) pv.background.dispose();
+  pv.background = postcard(pcam.aspect);
   pcam.updateProjectionMatrix();
 }
 layoutPreview();
@@ -90,6 +98,7 @@ function buildAngel() { // nível 100: escolher antes de começar se entra como 
 }
 function buildSpecialSkins() {
   const skins = SPECIAL_SKINS.filter((s) => canWearSkin(s, S.d && S.d.level, admin.is));
+  skins.push(...rewards.filter(r=>S.d?.ach.includes(r.ach)));
   $('specialBox').hidden = !skins.length;
   const list = $('specialSkins');
   list.textContent = '';
@@ -208,7 +217,7 @@ async function boot() {
   ls.onchange = () => { setLang(ls.value); store.set('name', $('name').value); location.reload(); };
   buildLobby(); setPreview(); resize();
   const st = $('status');
-  try { st.textContent = 'Carregando modelos (Kenney)...'; await beforeDeadline(loadModels(), 30000); } catch (e) { st.textContent = 'Erro ao carregar os modelos: ' + e.message; return; }
+  try { st.textContent = 'Carregando modelos (Kenney)...'; await beforeDeadline(loadModels(), 30000); } catch (e) { $('lobby').classList.remove('booting'); st.textContent = 'Erro ao carregar os modelos: ' + e.message; return; }
   st.textContent = 'Conectando ao servidor...';
   const saved = store.get('save', null);
   try {
@@ -228,6 +237,7 @@ async function boot() {
     st.textContent = '⚠ Sem conexão com o servidor — modo solo offline (progresso salvo só neste aparelho).'; $('roomsBox').style.display = 'none';
   }
   if (/RoleVRGOApp/.test(navigator.userAgent) && $('dlApp')) $('dlApp').style.display = 'none'; $('play').disabled = false; $('card').disabled = false; $('studioBtn').disabled = false;
+  $('lobby').classList.remove('booting');
   lobbyReady = true; drawVRStatus();
   refreshPublicMaps();
 }
@@ -251,7 +261,7 @@ async function gate() {
 function start(map = null) {
   if (started) return; started = true;
   clearTimeout(directoryTimer);
-  look.skin = allowedSkin(look.skin, S.d.level, admin.is);
+  look.skin = allowedSkin(look.skin, S.d.level, admin.is, S.d.ach);
   S.name = ($('name').value || 'Gato').trim().slice(0, 16) || 'Gato'; if (look._gift != null) { if (S.d && S.d.hats.indexOf(look._gift) < 0) S.d.hats.push(look._gift); delete look._gift; } S.look = look; look.angel = (S.d.angel.got ? S.angelOn() : S.d.level >= 100 && !(S.d.angel.pref && !S.d.angel.on)) ? 1 : 0; store.set('name', S.name); store.set('look', look); store.set('room', chosen);
   $('lobby').style.display = 'none'; $('hint').style.display = 'block';
   if (!$('vr').disabled) $('vr2').style.display = 'block';
@@ -340,7 +350,7 @@ let last = 0;
 addEventListener('keydown', (e) => { if (e.code === 'KeyP' && started && !(e.target && e.target.tagName === 'INPUT') && !(ui.open && ui.page === 'kb')) self.RVphoto(); if (e.code === 'KeyR' && started && !(e.target && e.target.tagName === 'INPUT') && !(ui.open && ui.page === 'kb')) { const m = rec.toggle(canvas); if (m) S.toast(m, '#ff9a8a'); } });
 renderer.setAnimationLoop((t, frame) => {
   const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); const raw = (t - last) / 1000; last = t;
-  if (!started) { if (pcat) { pcat.root.rotation.y = Math.PI + Math.sin(t / 1400) * 0.9; pcat.update(dt); } renderer.render(pv, pcam); return; }
+  if (!started) { if (pcat) { pcat.root.position.y = .018 + .018*Math.sin(t/440); pcat.root.rotation.y = Math.PI + Math.sin(t / 1400) * 0.9; pcat.update(dt); } renderer.render(pv, pcam); return; }
   perf.tick(raw);
   // resolução dinâmica dentro do VR (quando o navegador suporta viewport scaling)
   if (frame && renderer.xr.isPresenting) { const ref = renderer.xr.getReferenceSpace(), pose = ref && frame.getViewerPose(ref); if (pose) for (const v of pose.views) if (v.requestViewportScale) v.requestViewportScale(Math.max(0.5, perf.scale)); }
@@ -375,4 +385,4 @@ import('./maker.js').then(({ maker }) => { self.RV.maker = maker; const f = $('f
 rec.isVR = () => renderer.xr.isPresenting; renderer.xr.addEventListener('sessionend', () => { if (!cardboard && touch.el) touch.show(true); }); on('openChat', () => { const t = prompt('Mensagem para a sala'); if (t && t.trim()) G.say(t.trim().slice(0, 60)); }); renderer.xr.addEventListener('sessionstart', () => { touch.show(false); if (rec.on) { rec.stop(); S.toast('⏹ Gravação parada: o gravador do jogo não funciona dentro do VR', '#ffd76a'); } });
 $('studioBtn').onclick = async () => { if (mapLoading || !(await gate())) return; start(); setTimeout(() => studio.enter(G), 400); };
 self.RV = { host, studio, marker, touch, G, S, net, perf, player, ui, rec, music, hands, admin, home, voice, infect, weather, mounts, jobs, gp, CatAvatar, PRESETS }; // para depuração no console
-boot().catch((e) => { console.error(e); $('status').textContent = 'Não foi possível carregar o jogo: ' + e.message; });
+boot().catch((e) => { $('lobby').classList.remove('booting'); console.error(e); $('status').textContent = 'Não foi possível carregar o jogo: ' + e.message; });
