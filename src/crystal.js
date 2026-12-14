@@ -18,6 +18,31 @@ export function buyCrystal(state){
 }
 
 // Máscara bipartida, placas de ametista e asas recortadas do desenho da Jeny.
+// Coordinates relative to the paw center, facing -Z. Shared by both render paths.
+export function crystalClaws(){
+  const pos=[],idx=[];
+  const sides=7,steps=7;
+  for(let finger=-1;finger<=1;finger++){
+    const start=pos.length/3;
+    for(let j=0;j<=steps;j++){
+      const t=j/steps, radius=.024*(1-t*t)+.0006;
+      const x=finger*(.047+.024*t),y=-.042-(finger?.123:.148)*t;
+      const z=-.015-.115*t*t;
+      for(let i=0;i<sides;i++){
+        const a=2*Math.PI*i/sides;
+        pos.push(x+radius*Math.cos(a),y-radius*t*Math.sin(a),z+radius*Math.sin(a));
+        if(j<steps){
+          const p=start+j*sides+i,q=start+j*sides+(i+1)%sides;
+          idx.push(p,q,p+sides,q,q+sides,p+sides);
+        }
+      }
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setIndex(idx);g.computeVertexNormals();
+  return g;
+}
 export function crystal(b,neck,tracked,gem,light,dark){
   const shadow=[42,21,71], white=[255,249,255],body=[0,0,0];
   function facet(x,y,z,w,h,d,color,part=0,pivot=body,angle=0){
@@ -58,7 +83,7 @@ export function crystal(b,neck,tracked,gem,light,dark){
     if(!tracked){
       b.oval(.086,.084,.079,s*.334,.469,-.085,gem);
       facet(s*.334,.494,-.155,.069,.048,.018,light);
-      for(let i=-1;i<=1;i++)facet(s*.334+i*.048,.381,-.096,.024,.065,.023,light,0,body,.21);
+      b.add(crystalClaws().translate(s*.334,.469,-.085),light,0,body);
     }
   }
   line([[0,1.149,-.186],[0,1.063,-.225],[0,.867,-.226],[0,.79,-.189]],.005,shadow);

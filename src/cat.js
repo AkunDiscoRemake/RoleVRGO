@@ -1,4 +1,4 @@
-import {crystal} from './crystal.js';
+import {crystal,crystalClaws} from './crystal.js';
 import { astronaut } from './astronaut.js';
 import { rewardFor, adorn } from './rewards.js';
 import { addFisher, fisherAtlas } from './fisher.js';
@@ -548,15 +548,31 @@ export class HandPool {
     this.shadow = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ color: 0x431966, transparent: true, opacity: 0.33, depthWrite: false }), max);
     this.shadow.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.shadow.frustumCulled = false; this.shadow.count = 0; this.shadow.renderOrder = 2;
     scene.add(this.shadow);
+    this.claws=new THREE.InstancedMesh(crystalClaws(),new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),max);
+    this.claws.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.claws.setColorAt(0,new THREE.Color());
+    this.claws.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.claws.frustumCulled=false;
+    this.claws.count=this.cn=0;
+    scene.add(this.claws);
     this._m = new THREE.Matrix4(); this._c = new THREE.Color();
   }
-  begin() { this.n = 0; this.sn = 0; }
-  hand(x, y, z, r, color) {
+  begin() { this.n = 0; this.sn = 0; this.cn = 0; }
+  hand(x, y, z, r, color, skin, yaw=0) {
     if (this.n >= this.max) return;
+    const pack=rewardFor(skin);
+    if(pack?.kind==='crystal'){
+      this._m.makeRotationY(yaw).setPosition(x,y,z);
+
+      this.claws.setMatrixAt(this.cn,this._m);
+      this.claws.setColorAt(this.cn++,this._c.set(pack.fur2));
+    }
     this._m.makeScale(r, r, r).setPosition(x, y, z); this.mesh.setMatrixAt(this.n, this._m); this.mesh.setColorAt(this.n, this._c.set(color)); this.n++;
   }
   blob(x, y, z, r) { if (this.sn >= this.max) return; this._m.makeScale(r, 1, r).setPosition(x, y + 0.03, z); this.shadow.setMatrixAt(this.sn++, this._m); }
   end(showShadows) {
+    this.claws.count=this.cn;
+    if(this.cn)this.claws.instanceMatrix.needsUpdate=this.claws.instanceColor.needsUpdate=true;
     this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.shadow.count = showShadows ? this.sn : 0; this.shadow.instanceMatrix.needsUpdate = true;
   }
