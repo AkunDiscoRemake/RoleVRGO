@@ -229,7 +229,7 @@ export const ui = {
     const offset=this.qpager(list.length,5);
     list.slice(offset,offset+5).forEach((skin, index) => {
       const available = skin.ach || canWearSkin(skin, S.d.level, admin.is);
-      this.qrow(index + 1, skin.n, skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
+      this.qrow(index + 1, skin.n, skin.free ? 'Aniversário do RoleVRGO · Grátis' : skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
     });
     this.btn(224,414,154,43,'◆ Crystal',()=>{this.page='q_crystal';this.scroll=0;},{bg:'#8342cd',fs:17});
     this.btn(386,414,158,43,'🎄 Pack Natal',()=>{this.page='q_natal';this.scroll=0;this.altNatal=false;},{bg:'#197054',fs:17});

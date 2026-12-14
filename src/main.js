@@ -1,3 +1,4 @@
+import {drawCardboard} from './cardboard.js';
 import {natal} from './natal.js';
 import {crystalSkins} from './crystal.js';
 import * as THREE from 'three';
@@ -363,14 +364,8 @@ renderer.setAnimationLoop((t, frame) => {
   // vinheta de conforto: escurece as bordas em movimento rápido (reduz enjoo no VR)
   { const want = comfortVig && (renderer.xr.isPresenting || cardboard) ? Math.min(0.85, Math.max(0, (player.speed - 2.4) / 4, player.wasTouching && player.speed > 1.5 ? 0.35 : 0, player.swimming ? 0.2 : 0)) : 0; vig.material.opacity += (want - vig.material.opacity) * Math.min(1, dt * 6); vig.visible = vig.material.opacity > 0.02; }
   const shot = photoReq; if (shot) { photoReq = false; shotHud = [ui.hud.visible, ui.cross.visible, G.laser.visible, vig.visible]; ui.hud.visible = false; ui.cross.visible = false; G.laser.visible = false; vig.visible = false; }
-  if (cardboard && !renderer.xr.isPresenting) { // dois olhos lado a lado
-    const w = canvas.width, h = canvas.height, hw = Math.floor(w / 2); if (camera.aspect !== hw / h) { camera.aspect = hw / h; camera.fov = 86; camera.updateProjectionMatrix(); }
-    scene.updateMatrixWorld(); camera.updateMatrixWorld(); stereo.aspect = 1; stereo.update(camera); stereo.cameraL.projectionMatrix.copy(camera.projectionMatrix); stereo.cameraR.projectionMatrix.copy(camera.projectionMatrix);
-    renderer.setScissorTest(true); renderer.setScissor(0, 0, hw / renderer.getPixelRatio(), h / renderer.getPixelRatio()); renderer.setViewport(0, 0, hw / renderer.getPixelRatio(), h / renderer.getPixelRatio()); renderer.render(scene, stereo.cameraL);
-    renderer.setScissor(hw / renderer.getPixelRatio(), 0, hw / renderer.getPixelRatio(), h / renderer.getPixelRatio()); renderer.setViewport(hw / renderer.getPixelRatio(), 0, hw / renderer.getPixelRatio(), h / renderer.getPixelRatio()); renderer.render(scene, stereo.cameraR);
-    renderer.setScissorTest(false);
-  } else
-  renderer.render(scene, camera);
+  if (cardboard && !renderer.xr.isPresenting) drawCardboard(renderer,scene,camera,stereo);
+  else renderer.render(scene,camera);
   // SEGURANÇA: nada de desenhar visões extras no meio de um quadro de VR (alternar imagens pisca a tela e pode causar crise epiléptica).
   // Gravar vídeo e tirar foto só funcionam fora do VR; no headset use a captura do próprio aparelho.
   if (shot) { // foto: baixa o PNG do canvas (fora do VR)
