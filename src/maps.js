@@ -134,6 +134,7 @@ export const MAPS = {
       ring(21, 24.5, (x, z, a, i) => E.portal(dest[i], x, z), -H + PI / 10);
       E.portal('aurora', 0, -15.5);
       E.portal('echoes', 6, 5);
+      E.portal('granny', -6, 5);
       E.lamp(-1.9, 2.3, -15.5, 0x83edcf);
       E.lamp(1.9, 2.3, -15.5, 0x83edcf);
       // casas

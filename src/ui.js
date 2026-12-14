@@ -292,8 +292,8 @@ export const ui = {
   goHome() { if (home.goMine(G)) this.hide(); },
   p_q_travel() {
     this.qhead('🗺 Viajar');
-    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || S.d.maps.indexOf(id) >= 0);
-    const ids = ['home', ...maps], off = this.qpager(ids.length, 6);
+    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || id === 'granny' || S.d.maps.indexOf(id) >= 0);
+    const ids = ['home', 'granny', ...maps.filter(id=>id!=='granny')], off = this.qpager(ids.length, 6);
     ids.slice(off, off + 6).forEach((id, i) => {
       if (id === 'home') this.qrow(i, '🏠 Ir para minha casa', home.mine() ? 'Você está aqui' : 'Toque para viajar', () => this.goHome(), { off: home.mine(), bg: '#3a9a5a' });
       else this.qrow(i, MAP_ICONS[id] + ' ' + MAPS[id].name, id === G.mapId ? 'Você está aqui' : 'Toque para viajar', () => { this.hide(); G.travel(id); }, { off: id === G.mapId, bg: '#604abd' });
@@ -496,21 +496,21 @@ export const ui = {
   },
   p_map() {
     const ev = currentEvent(net.now()), shown = ev.active ? ev : eventInBlock(ev.block + 1); this.text(20, 80, 'Viagem rápida (mapas já visitados)', { c: '#bfe6ff' });
-    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%8)*91,y=97+Math.floor(i/8)*55;
-      this.btn(x,y,87,51,'', () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#604abd' });
+    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || id === 'granny' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%9)*81,y=97+Math.floor(i/9)*55;
+      this.btn(x,y,77,51,'', () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#604abd' });
       const ctx=this.g, hue=(themes[id]||themes.village)[2];
       ctx.fillStyle='#'+hue.toString(16).padStart(6,'0');
-      ctx.beginPath();ctx.arc(x+43,y+15,11,0,Math.PI*2);ctx.fill();
-      if(ok) this.text(x+43,y+15,MAP_ICONS[id],{a:'center',fs:17});
+      ctx.beginPath();ctx.arc(x+38,y+15,11,0,Math.PI*2);ctx.fill();
+      if(ok) this.text(x+38,y+15,MAP_ICONS[id],{a:'center',fs:17});
       else {
         ctx.strokeStyle=ctx.fillStyle='#342354';ctx.lineWidth=2.4;
-        ctx.beginPath();ctx.arc(x+43,y+13,4,Math.PI,Math.PI*2);ctx.stroke();
-        roundRect(ctx,x+36,y+13,14,9,3);ctx.fill();
-        ctx.fillStyle='#fff';ctx.fillRect(x+42,y+16,2,4);
+        ctx.beginPath();ctx.arc(x+38,y+13,4,Math.PI,Math.PI*2);ctx.stroke();
+        roundRect(ctx,x+31,y+13,14,9,3);ctx.fill();
+        ctx.fillStyle='#fff';ctx.fillRect(x+37,y+16,2,4);
       }
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillStyle=here?'#29204a':ok?'#fff':'#d7cfea';ctx.font='bold 14px "Trebuchet MS",sans-serif';
-      ctx.fillText(MAPS[id].name,x+43,y+38,81);
+      ctx.fillText(MAPS[id].name,x+38,y+38,73);
     });
     this.btn(385,61,140,32,'Festival',()=>{this.page='festival';},{fs:16,bg:'#24716f'});
     this.btn(536,61,210,32,'🌠 Ecos · Fase '+(S.d.echoes?.level || 1),()=>{

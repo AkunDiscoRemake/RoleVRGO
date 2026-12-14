@@ -27,7 +27,7 @@ export const mounts = {
   init(G) { this.G = G; },
   owned(id) { return id === 'none' || (S.d.mounts || []).indexOf(id) >= 0; },
   // montaria atual (null = a pé). Na Infecção Nuclear não vale montar.
-  cur() { const G = this.G; if (G && G.mapId === 'nuke') return null; const id = this.rented || S.d.mount; const m = MOUNT_BY[id]; return m && m.id !== 'none' && (this.rented || this.owned(id)) ? m : null; },
+  cur() { const G = this.G; if (G && (G.mapId === 'nuke' || G.mapId === 'granny')) return null; const id = this.rented || S.d.mount; const m = MOUNT_BY[id]; return m && m.id !== 'none' && (this.rented || this.owned(id)) ? m : null; },
   height() { const m = this.cur(); return m ? m.h : 0; },
   flying() { const m = this.cur(); return !!(m && m.fly); },
   buy(id) { const m = MOUNT_BY[id]; if (!m || id === 'none') return ''; S.d.mounts = S.d.mounts || ['none'];
@@ -43,7 +43,7 @@ export const mounts = {
     travel(G,m,dt,this.odometer);
     if (id !== this.rigId) { if (this.rig) this.rig.dispose(); this.rig = id ? buildRig(m,true) : null; this.rigId = id; if (this.rig) G.scene.add(this.rig.root); }
     if (this.rig) { this.rig.root.position.copy(P.pos); this.rig.root.rotation.y = P.bodyYaw; const pick=S.d.rider?.trail; this.rig.trail(pick && trails[pick] && pick<=rank(id)?trails[pick][1]:null); this.rig.update(dt, P.speed, !P.grounded && (m.fly || P.vel.y > 1)); if (m.fly && !P.grounded && P.speed > 1 && Math.random() < 0.3) G.fx.streak(P.pos.x, P.pos.y + 0.3, P.pos.z, 0, -0.5, 0, m.kind === 'dragon' ? 0x80ff90 : 0xffffff, 0.5); }
-    G.remotes.forEach((r) => { const rm = MOUNT_BY[r.meta && r.meta.mount] || null, rid = rm && rm.id !== 'none' && G.mapId !== 'nuke' ? rm.id : '';
+    G.remotes.forEach((r) => { const rm = MOUNT_BY[r.meta && r.meta.mount] || null, rid = rm && rm.id !== 'none' && G.mapId !== 'nuke' && G.mapId !== 'granny' ? rm.id : '';
       if (rid !== (r.mountId || '')) { if (r.mountRig) r.mountRig.dispose(); r.mountRig = rid ? buildRig(rm) : null; r.mountId = rid; r.mountH = rid ? rm.h : 0; if (r.mountRig) G.scene.add(r.mountRig.root); }
       if (r.mountRig) { const p = r.av.root.position; r.mountRig.root.visible = r.av.root.visible; r.mountRig.root.position.set(p.x, p.y - r.mountH, p.z); r.mountRig.root.rotation.y = r.av.root.rotation.y; if (r.near) r.mountRig.update(dt, r.av.speed, !r.av.grounded); } });
   },
