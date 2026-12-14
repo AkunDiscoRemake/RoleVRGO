@@ -20,6 +20,7 @@ export class Player {
     this.pos = this.rig.position; this.vel = V(); this.yaw = 0; this.pitch = 0;
     this.grounded = false; this.inWater = false; this.speed = 0; this.surfaceN = V();
     this.hands = [0, 1].map(() => ({ pos: V(), target: V(), prevT: V(), vel: V(), touch: false, grab: false, nearT: 0, speed: 0 }));
+    this.pawSticks = null;
     this.hist = []; this.wasTouching = false;
     this.ctrlDir = new THREE.Vector3(0, 0, -1); this.aimDir = new THREE.Vector3(0, 0, -1); this.aimPos = V(); this.rawDir = V(); this.rawCtrl = new THREE.Vector3(0, 0, -1); this.ctrlQuat = new THREE.Quaternion(); this.prevDir = V(); this.flickUp = 0;
     this.bodyYaw = 0; this.headYaw = 0; this.headPitch = 0; this.side = 1; // 1 = controle na mão direita
@@ -75,7 +76,9 @@ export class Player {
     el.addEventListener('wheel', (e) => { if (this.renderer.xr.isPresenting || !(this.pawMode || this.pawHold)) return; e.preventDefault(); this.reachMul = clamp(this.reachMul - e.deltaY * 0.0008, 0.5, 1.35); }, { passive: false });
     addEventListener('mouseup', (e) => { if (this.renderer.xr.isPresenting) return; if (e.button === 0) this._release(); else if (e.button === 2) this.guardHold = false; else if (e.button === 1) this.pawHold = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; });
+    document.addEventListener('pointerlockchange', () => { const lost = this.locked && document.pointerLockElement !== el;
+      this.locked = document.pointerLockElement === el;
+      if (lost && !this.renderer.xr.isPresenting) { this.pawHold = this.guardHold = false; this._release(); } });
     addEventListener('mousemove', (e) => {
       if (!this.locked || this.renderer.xr.isPresenting) return;
       if (this.pawMode || this.pawHold) { this.pawX = clamp(this.pawX + e.movementX * 0.003, -1.3, 1.3); this.pawY = clamp(this.pawY - e.movementY * 0.003, -1.1, 1.5); return; } // patas no mouse (estilo Gorilla Tag de PC): a câmera fica parada
@@ -86,7 +89,7 @@ export class Player {
   _release() { if (!this.trigger) return; this.trigger = false; this.walkHeld = false; for (const h of this.hands) h.grab = false; if (this.onRelease) this.onRelease(); }
   pulse(i, ms) { const s = this.active && this.active.userData.src; const gp = s && s.gamepad; const a = gp && gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) { try { a.pulse(i, ms); } catch (e) { /* sem vibração */ } } }
   jumpPress() { if (this.grounded && !this.frozen && !this.swimming) { this.vel.y = 4.6 * this.jumpMul; this.grounded = false; emit('jump'); } else if (this.swimming) this.vel.y += 2.5; }
-  teleport(x, y, z, yaw) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); if (yaw != null) { this.yaw = yaw; } for (const h of this.hands) { h.touch = h.grab = false; h.pos.set(x, y + 0.6, z); h.prevT.copy(h.pos); } this.hist.length = 0; }
+  teleport(x, y, z, yaw) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); if (yaw != null) { this.yaw = yaw; } for (const h of this.hands) { h.touch = h.grab = false; h.nearT = 0; h.pos.set(x, y + 0.6, z); h.prevT.copy(h.pos); } this.hist.length = 0; }
   dodge(dir) {
     if (this.dodgeCd > 0 || this.stamina < 20 || this.frozen) return;
     _a.set(dir, 0, 0).applyAxisAngle(UP, this.headYaw); this.vel.x = _a.x * 9; this.vel.z = _a.z * 9; if (this.grounded) this.vel.y = 1.5;
@@ -245,6 +248,13 @@ export class Player {
       else if (this.emoteId) { const et = this.emoteTime, e = this.emoteId, sg = i === 0 ? 1 : -1; let u = 0.9, f = 0.18, sd = 0.36;
         if (e === 2) u = 0.9 + Math.sin(et * 7.5) * 0.35 * sg; else if (e === 8) { u = 1.3 + Math.abs(Math.sin(et * 6)) * 0.2; sd = 0.4; } else if (e === 10) { sd = 0.55; } else if (e === 11) { u = 0.5; f = 0.45; sd = 0.12; } else if (e === 12) { u = 0.8 + Math.round(Math.sin(et * 5) * 2) / 2 * 0.3 * sg; f = 0.3; } else if (e === 6) { u = 0.82; f = 0.34; sd = 0.07; } else if (e === 5) { u = 0.78; f = 0.28; sd = 0.14; }
         t.set(P.x + cb * sd * s - sb * f, P.y + u, P.z - sb * sd * s - cb * f); }
+      else if (this.desktop && !this.card && this.pawSticks) {
+        // Índices físicos: esquerda, direita. O controle principal pode trocar de lado.
+        const stick = this.pawSticks[s < 0 ? 0 : 1];
+        const lateral = .23 * s + stick.x * .58, lift = -.08 - stick.y * .72;
+        const forward = Math.sqrt(Math.max(.1, REACH ** 2 - lift ** 2 - (.58 * stick.x) ** 2));
+        t.set(P.x + cb*lateral - sb*forward, sy + lift, P.z - sb*lateral - cb*forward);
+      }
       else if (i === 0) t.addScaledVector(dir, REACH * this.reachMul);
       else { const R = REACH * this.reachMul; t.x += mx * R; t.y += dir.y * R; t.z += mz * R; }
     }
@@ -269,23 +279,41 @@ export class Player {
     this.tpWas = this.tpHeld;
 
     // ---- solver das mãos (âncoras) ----
+    // Na tela plana, a mira pode cruzar o chão ao olhar para baixo.
+    // Deslize sobre o piso sem ativar a locomoção por âncoras do VR.
+    const flat = this.desktop && !this.card && !this.tracked;
+    if (flat && this.wasFlat === false) {
+      this.wasTouching = false;
+      this.hist.length = 0;
+      for (const h of this.hands) { h.grab = h.touch = false; h.nearT = 0; }
+    }
+    this.wasFlat = flat;
     let touching = 0; _a.set(0, 0, 0);
     for (let i = 0; i < 2; i++) {
       const h = this.hands[i], t = h.target;
       h.vel.copy(t).sub(h.prevT).divideScalar(Math.max(dt, 0.001)); h.prevT.copy(t); h.speed = h.speed * 0.5 + h.vel.length() * 0.5;
-      if (this.frozen) { h.touch = h.grab = false; h.pos.copy(t); continue; }
+      if (this.frozen) { h.touch = h.grab = false; h.nearT = 0; h.pos.copy(t); continue; }
+      if (flat && h.grab && h.pos.y <= P.y + HAND_R + .12 && t.y <= P.y + .24) {
+        h.grab = h.touch = false; h.nearT = 0;
+      }
       if (h.grab) {
         if (h.pos.distanceToSquared(t) > 1.4 * 1.4) { h.grab = false; h.touch = false; h.pos.copy(t); continue; }
         _a.add(h.pos).sub(t); touching++; continue;
       }
       _b.copy(t); const hit = world.collide(_b, HAND_R, _n);
+      if (hit && flat && _n.y > .45 && _b.y <= P.y + HAND_R + .32) {
+        h.touch = false; h.nearT = 0; h.pos.copy(_b);
+        continue;
+      }
       if (hit) {
         if (!h.touch) { h.touch = true; h.pos.copy(_b); emit('handTouch', i, h); }
         else if (h.pos.distanceToSquared(t) > 0.7 * 0.7) { h.pos.copy(_b); } // braço esticou demais: escorrega
         _a.add(h.pos).sub(t); touching++; h.nearT = 0.15;
       } else {
         h.touch = false; h.pos.copy(t); h.nearT -= dt;
-        _b.copy(t); _b.y -= 0.07; if (world.collide(_b, HAND_R + 0.05, _n)) h.nearT = 0.15;
+        _b.copy(t); _b.y -= 0.07; if (world.collide(_b, HAND_R + 0.05, _n)) {
+          h.nearT = flat && _n.y > .45 && _b.y <= P.y + HAND_R + .37 ? 0 : .15;
+        }
       }
     }
 
@@ -369,6 +397,9 @@ export class Player {
     this.speed = Math.hypot(P.x - ox, P.z - oz) / Math.max(dt, 0.001);
     this.moved = Math.hypot(P.x - ox, P.y - oy, P.z - oz); if (this.swimming && !this.fly) this.swimDist += this.moved; else if (touching > 0) this.swimming = false;
     // mãos ancoradas mantêm a posição; livres acompanham o corpo
-    for (const h of this.hands) if (!h.touch && !h.grab) { h.pos.x += P.x - ox; h.pos.y += P.y - oy; h.pos.z += P.z - oz; }
+    for (const h of this.hands) if (!h.touch && !h.grab) {
+      h.pos.x += P.x - ox; h.pos.y += P.y - oy; h.pos.z += P.z - oz;
+      if (flat && h.pos.y < P.y + HAND_R + .32) world.collide(h.pos, HAND_R, _n);
+    }
   }
 }
