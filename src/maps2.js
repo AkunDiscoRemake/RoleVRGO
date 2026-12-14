@@ -1,3 +1,4 @@
+import {passport} from './rider.js';
 import * as THREE from 'three';
 import { MAPS, MAP_ORDER, MAP_ICONS, PORTAL_COLORS } from './maps.js';
 import { matU } from './world.js';
@@ -237,6 +238,20 @@ MAPS.track = {
   },
   after(G, add) {
     this.R = { run: false, lap: 0, next: 1, t0: 0, armed: true };
+    const shape=new THREE.Shape();
+    for(let i=0;i<10;i++){
+      const angle=i*Math.PI/5,rad=i%2?.31:.68;
+      shape[i?'lineTo':'moveTo'](rad*Math.sin(angle),rad*Math.cos(angle));
+    }
+    shape.closePath();
+    const stars=add(new THREE.InstancedMesh(new THREE.ExtrudeGeometry(shape,{depth:.1,bevelEnabled:false}),
+      new THREE.MeshLambertMaterial({color:0xffc832,emissive:0x895000}),12));
+    stars.frustumCulled=false;stars.visible=false;
+    this.R.stars=stars;this.R.transform=new THREE.Object3D();
+    this.R.points=Array.from({length:12},(_,i)=>{
+      const s=(i+.5)*TL/12,[x,z]=tpt(s),[dx,dz]=tdir(s),lane=2.35*(i%2?1:-1);
+      return [x+dz*lane,z-dx*lane,Math.atan2(dx,dz)];
+    });
     const c = document.createElement('canvas'); c.width = 512; c.height = 512; const tx = new THREE.CanvasTexture(c); tx.minFilter = THREE.LinearFilter; this.board = { c, tx };
     const m = add(new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ map: tx, fog: false }))); m.position.set(0, 7.2, -43.2); this.drawBoard(null); this.loadBoard();
   },
@@ -252,15 +267,37 @@ MAPS.track = {
     const P = G.player, p = P.pos, R = this.R, now = G.time; if (!R) return; const near = (s, r) => { const q = tpt(s); return Math.hypot(p.x - q[0], p.z - q[1]) < r; };
     if (Math.hypot(p.x + 16, p.z - 38.5) < 1.6 && !mounts.cur()) mounts.rent('gatao');
     for (const s of PADS) if (near(s, 2.3) && !(G.trackBoost > 1.2)) { G.trackBoost = 1.6; whoosh(0.6); const q = tpt(s); G.fx.burst(q[0], 0.5, q[1], 0xffd040, 16, 4, 1); }
-    if (!R.run) { if (!near(0, 7.5)) R.armed = true; if (R.armed && near(0, 6.8)) { R.run = true; R.lap = 0; R.next = 1; R.t0 = now; R.armed = false; emit('banner', '🏁 Valendo! ' + LAPS + ' voltas pelos portais', 2.5); play('confirm', 0.7); } }
+    if (!R.run) { if (!near(0, 7.5)) R.armed = true; if (R.armed && near(0, 6.8)) { R.collected=0; R.bits=0; R.run = true; R.lap = 0; R.next = 1; R.t0 = now; R.armed = false; emit('banner', '🏁 Valendo! ' + LAPS + ' voltas pelos portais', 2.5); play('confirm', 0.7); } }
     else if (near(GATES[R.next], 7.2)) {
-      if (R.next === 0) { R.lap++; if (R.lap >= LAPS) { const t = now - R.t0; R.run = false; R.armed = false; this.finish(G, t); } else { R.next = 1; emit('banner', '🔁 Última volta!', 2); chime(3, 0.7); } }
+      if (R.next === 0) { R.bits=0; R.lap++; if (R.lap >= LAPS) { const t = now - R.t0; R.run = false; R.armed = false; this.finish(G, t); } else { R.next = 1; emit('banner', '🔁 Última volta!', 2); chime(3, 0.7); } }
       else { chime(R.next, 0.6); const q = tpt(GATES[R.next]); G.fx.burst(q[0], 4.6, q[1], 0x3cf0ff, 14, 3, 1); R.next = (R.next + 1) % 6; }
     }
-    G.modeLabel = R.run ? '🏁 Volta ' + Math.min(LAPS, R.lap + 1) + '/' + LAPS + '  ·  ' + mmss(now - R.t0) + '  ·  portal ' + (R.next || 6) + '/6' : S.d.best && S.d.best.track ? '🏆 Seu recorde: ' + mmss(S.d.best.track) : '🏁 Passe pela largada para começar';
+    R.stars.visible=R.run;
+    if(R.run){
+      R.points.forEach(([x,z,yaw],i)=>{
+        const mask=1<<i;
+        if(!(R.bits&mask)&&p.y<3.3&&mounts.cur()&&Math.hypot(x-p.x,z-p.z)<1.85){
+          R.bits|=mask;R.collected++;
+          chime(i%6,.47);G.fx.burst(x,1.2,z,0xffd452,9,2,.75);
+        }
+        R.transform.position.set(x,1.33+.19*Math.sin(now*3+i),z);
+        R.transform.rotation.set(0,yaw+.6*Math.sin(now*2+i),.14*Math.sin(now*3));
+        R.transform.scale.setScalar(R.bits&mask?0:1);R.transform.updateMatrix();
+        R.stars.setMatrixAt(i,R.transform.matrix);
+      });
+      R.stars.instanceMatrix.needsUpdate=true;
+    }
+    G.modeLabel = R.run ? '★ '+R.collected+'/24 · Volta ' + Math.min(LAPS, R.lap + 1) + '/' + LAPS + '  ·  ' + mmss(now - R.t0) + '  ·  portal ' + (R.next || 6) + '/6' : S.d.best && S.d.best.track ? '🏆 Seu recorde: ' + mmss(S.d.best.track) : '🏁 Passe pela largada para começar';
   },
   finish(G, t) {
     if (t < 25) { S.toast('Atalho detectado: o tempo não vale', '#ff9a8a'); return; }
+    const stars=this.R.collected;
+    if(stars&&!S.sandbox){
+      passport().daily.stars+=stars;
+      const bonus=stars*2+(stars===24?52:0);
+      S.addCoins(bonus);S.addXp(stars*3);
+      S.toast((stars===24?'Constelação perfeita! ':'')+stars+' estrelas · +'+bonus+' moedas');
+    }
     S.d.best = S.d.best || {}; const b = S.d.best.track, rec = !b || t < b; if (rec) S.d.best.track = Math.round(t * 10) / 10;
     S.addCoins(rec ? 60 : 25); S.addXp(rec ? 80 : 35); S.stat('trackRace'); S.touch(); G._confetti && G._confetti(40); play(rec ? 'win' : 'quest', 0.8);
     emit('banner', (rec ? '🏆 NOVO RECORDE: ' : '🏁 Chegou! ') + mmss(t), 4);

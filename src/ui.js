@@ -1,3 +1,5 @@
+import {crystalSkins,buyCrystal,crystalPrice} from './crystal.js';
+import {passport,trails,cycleTrail,rank,ranks,goals,claim} from './rider.js';
 import * as THREE from 'three';
 import { G } from './game.js';
 import { S } from './state.js';
@@ -170,7 +172,20 @@ export const ui = {
     this.qhead('🐎 Montarias'); this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_pets'; this.scroll = 0; }, { bg: '#33355a' }); const off = this.qpager(MOUNTS.length, 6), cur = mounts.cur();
     MOUNTS.slice(off, off + 6).forEach((m, i) => { const own = mounts.owned(m.id), on = m.id === 'none' ? !cur : cur && cur.id === m.id, pr = m.price ? S.buyPrice(m.price) : 0, lock = m.level && S.d.level < m.level;
       this.qrow(i, (on ? '✔ ' : '') + m.n + (own ? '' : '  —  ' + pr + ' 💰'), lock && !own ? '🔒 Precisa do nível ' + m.level : (own ? (on ? 'Montado · ' : 'Toque para montar · ') : '') + m.d, () => { this.msg = m.id === 'none' ? (mounts.dismount(), '') : own ? mounts.ride(m.id) : mounts.buy(m.id); if (!this.msg) emit('saveNow'); }, { sel: on, off: !own && (lock || S.d.coins < pr), bg: own ? '#604abd' : '#3a9a5a' }); });
-    this.text(384, 446, 'PC: tecla J monta/desmonta · Corrida de montaria no Autódromo', { a: 'center', fs: 12, c: '#ffd76a', b: false, max: 320 });
+    this.btn(224,416,320,40,'★ Domínio, rastros e missões',()=>{this.page='q_rider';this.scroll=0;},{bg:'#3856a2'});
+  },
+  p_q_rider(){
+    this.qhead('Cavaleiro',true);
+    this.btn(224,14,70,38,'◀',()=>{this.page='q_mounts';},{bg:'#33355a'});
+    const m=mounts.cur(),b=passport(),d=b.daily,t=m?rank(m.id):0;
+    this.qrow(0,m?m.n+' · Domínio '+t+'/5':'Escolha uma montaria',m?Math.floor(b.distance[m.id]||0)+' m · '+(t<5?'Próximo nível em '+ranks[t+1]+' m':'Domínio máximo'):'Voltar às montarias',()=>{this.page='q_mounts';},{bg:'#604abd'});
+    this.qrow(1,'Rastro · '+trails[b.trail<=t?b.trail:0][0],t?'Toque para mudar a cor local':'Percorra 150 m com a mesma montaria',()=>cycleTrail(m.id),{off:!t,bg:'#286779'});
+    goals.forEach(([name,key,n,coins,xp],i)=>{
+      const paid=d.paid.includes(key),done=d[key]>=n;
+      this.qrow(i+2,name+' · '+Math.min(n,Math.floor(d[key]))+'/'+n,paid?'✔ Prêmio recebido':done?'Resgatar '+coins+' moedas + '+xp+' XP':['Metros montado','Ande 25 m em cada mapa','Estrelas no Autódromo'][i],()=>claim(i),{off:paid||!done||S.sandbox,bg:'#19856a'});
+    });
+    this.text(384,387,'Missões diárias · reinício às 00h UTC',{a:'center',fs:15,c:'#fbd788'});
+    this.text(384,421,'PC · J monta e desmonta',{a:'center',fs:14,c:'#ddd7fa'});
   },
   p_q_craft() {
     this.qhead('🔨 Fabricar'); const off = this.qpager(RECIPES.length, 6);
@@ -215,6 +230,18 @@ export const ui = {
       const available = skin.ach || canWearSkin(skin, S.d.level, admin.is);
       this.qrow(index + 1, skin.n, skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
     });
+    this.btn(224,416,320,40,S.d.crystal?'◆ Crystal · 5 skins':'◆ Pack Crystal · 20.000 moedas',()=>{this.page='q_crystal';this.scroll=0;},{bg:'#8342cd'});
+  },
+  p_q_crystal(){
+    this.qhead('◆ Crystal',true);
+    this.btn(224,14,70,38,'◀',()=>{this.page='q_skins';},{bg:'#33355a'});
+    crystalSkins.forEach((skin,i)=>this.qrow(i,skin.n,S.d.crystal?'Toque para equipar':'Incluída no pacote',()=>{
+      if(S.d.crystal){S.look.skin=skin.id;this._look();}
+    },{bg:skin.fur,sel:S.look.skin===skin.id}));
+    if(!S.d.crystal)this.qrow(5,'Comprar as 5 · 20.000 moedas','Saldo: '+S.d.coins+' moedas',()=>{
+      if(buyCrystal(S)){S.look.skin=crystalSkins[0].id;this._look();S.toast('Crystal desbloqueado!');}
+    },{off:S.d.coins<crystalPrice||S.sandbox,bg:'#228966'});
+    this.text(384,435,'Desenho original · Jeny',{a:'center',fs:16,c:'#f4bafa'});
   },
   p_q_catmodel() {
     this.qhead('Modelo do gato');
@@ -588,7 +615,7 @@ export const ui = {
     CAT_MODEL_STYLES.forEach((style, i) => this.btn(174 + i * 142, 411, 136, 36, style.name, () => { L.modelStyle = style.id; this._look(); }, { sel: L.modelStyle === style.id, bg: '#33355a', fs: 16 }));
     const s = d.stats; this.text(20, 475, 'Minérios ' + (s.mine || 0) + ' · Golpes ' + (s.hit || 0) + ' · Vitórias ' + (s.ko || 0) + ' · Peixes ' + (s.fish || 0) + ' · Baús ' + (s.chest || 0) + ' · Segredos ' + d.secrets.length, { fs: 15, c: '#9cf09c' });
   },
-  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
+  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
   p_emotes() {
     this.text(20, 80, 'Emotes e gestos — os outros jogadores veem a animação', { c: '#bfe6ff', fs: 18 });
     EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 74, 220, 64, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#604abd' }));

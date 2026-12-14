@@ -1,3 +1,4 @@
+import {crystal} from './crystal.js';
 import { astronaut } from './astronaut.js';
 import { rewardFor, adorn } from './rewards.js';
 import { addFisher, fisherAtlas } from './fisher.js';
@@ -45,8 +46,9 @@ export const SPECIAL_SKINS = [
   { id: 'eclipse-vip', n: '◆ Eclipse Real', admin: true, fur: '#292540', fur2: '#7e466d', eyes: '#ff6ca8', cloth: '#231a39', trim: '#985ed6', glow: '#ff7396' }
 ];
 export function canWearSkin(skin, level, isAdmin) { return skin.admin ? !!isAdmin : level >= skin.level; }
-export function allowedSkin(id, level, isAdmin, achievements) {
+export function allowedSkin(id, level, isAdmin, achievements, hasCrystal=false) {
   const award=rewardFor(id);
+  if(award?.kind==='crystal')return hasCrystal?id:'';
   if(award)return Array.isArray(achievements) && achievements.includes(award.ach) ? id : '';
   const skin = SPECIAL_SKINS.find((s) => s.id === id);
   return skin && canWearSkin(skin, level, isAdmin) ? skin.id : '';
@@ -229,7 +231,9 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if(award?.kind==='astronaut'){
+  if(award?.kind==='crystal'){
+    crystal(b,NECK,extra?.tracked,fur,f2,rgb(look.fur,.56));
+  }else if(award?.kind==='astronaut'){
     astronaut(b,NECK,extra?.tracked);
   } else if (award?.kind==='fisher' && addFisher(b,extra?.tracked)) {
     // O modelo completo já inclui o figurino.
@@ -333,7 +337,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 10) { for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; b.box(0.045, 0.045, 0.045, Math.sin(a) * 0.19, 0.71 - Math.cos(a) * 0.03, -Math.cos(a) * 0.16, white, 0); } }
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
-  if(award && award.kind!=='fisher')adorn(b,award,rgb);
+  if(award && award.kind!=='fisher' && award.kind!=='crystal')adorn(b,award,rgb);
   if (special) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca

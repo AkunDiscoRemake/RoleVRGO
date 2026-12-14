@@ -100,7 +100,7 @@ export const G = {
     const wanted = meta.look && meta.look.skin;
     if (!wanted) return '';
     if (meta.admin && !admin.ids.has(id)) admin.refreshIds();
-    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id), [meta.award]);
+    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id), [meta.award],meta.crystal===true);
     return wanted;
   },
   practiceEvent(ev) {
@@ -266,7 +266,7 @@ export const G = {
   // liga/desliga a forma de Gato-Anjo (só nível 100+)
   setAngel(on) { if (on && !S.d.angel.got) return; S.d.angel.on = on ? 1 : 0; S.look.angel = S.angelOn() ? 1 : 0; emit('look'); emit('meta'); S.touch(); },
   keyboard() { if (!S.angelOn()) return; const n = this.time; if (n - (this._kbT || -9) < 3) return; this._kbT = n; keyboardTune(1); if (net.online) net.send('kbd', {}); const p = this.player.pos; this.fx.burst(p.x, p.y + 1, p.z, 0xffe28a, 20, 2, 1.5); S.toast('🎹🎶', '#ffe28a'); },
-  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, award: S.d.ach.find(a=>a===rewardFor(S.look.skin)?.ach) || '', level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
+  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, crystal:!!S.d.crystal, award: S.d.ach.find(a=>a===rewardFor(S.look.skin)?.ach) || '', level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
 
   // ================= eventos de rede e de jogo =================
   _bindEvents() {
@@ -285,7 +285,7 @@ export const G = {
     on('party', () => { this.remotes.forEach((r) => { r.av.tagColor = this._tagColor(r.id, r.meta); r.av.drawTag(); }); });
     on('inbox', (m) => this._inbox(m));
     on('admins', () => this.remotes.forEach((r) => {
-      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id), [r.meta.award]);
+      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id), [r.meta.award],r.meta.crystal===true);
       if (r.meta.look && r.av.look.skin !== skin) {
         r.meta.look.skin = skin;
         r.av.setLook({ ...r.meta.look, inf: r.av.look.inf });
@@ -662,7 +662,7 @@ export const G = {
   _adminFx(dt) {
     const P = this.player, t = this.time;
     if (infect.myInf) P.speedMul *= 1.05; // infectado: +5% de velocidade
-    { const mt = mounts.cur(); if (mt) { P.speedMul *= mt.speed; P.jumpMul *= 1.15; } if (this.trackBoost > 0) { this.trackBoost -= dt; P.speedMul *= 1.75; } } // montaria e turbo da pista
+    { const mt = mounts.cur(); if (mt) { P.speedMul *= mt.speed; P.jumpMul *= mt.id === 'luna' && !['gp','track','sky'].includes(this.mapId) ? 1.42 : 1.15; } if (this.trackBoost > 0) { this.trackBoost -= dt; P.speedMul *= 1.75; } } // montaria e turbo da pista
     if (admin.has('speed')) P.speedMul *= 2.2; if (admin.has('jump')) P.jumpMul *= 2.3; P.gravMul = (admin.has('lowgrav') ? 0.32 : 1) * (this.def && this.def.grav || 1) * (this.scriptGrav == null ? 1 : this.scriptGrav); P.fly = admin.has('fly') || mounts.flying() || !!this.scriptFly; P.hover = 0; /* o Gato-Anjo não flutua: só bate as asas */
     const fr = admin.has('freeze'); if (fr && !this._admFrozen) { this._admFrozen = true; P.frozen = true; P.vel.set(0, 0, 0); } else if (!fr && this._admFrozen) { this._admFrozen = false; P.frozen = false; }
     if (fr && Math.random() < 0.3) this.fx.burst(P.pos.x, P.pos.y + 0.8, P.pos.z, 0xbfefff, 2, 1);

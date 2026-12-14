@@ -68,8 +68,8 @@ export function arena(w,r){
   }
 }
 export function startTrial(G,r){
-  r.trial=true;r.step=0;r.timer=0;r.lastPad=-1;r.warning=0;r.cool=4;
-  r.round=0;r.mobs=[];r.random=rng(r.level*3749);
+  r.trial=true;r.step=0;r.timer=0;r.lastPad=-1;r.warning=0;r.cool=2;
+  r.phase=1;r.round=0;r.mobs=[];r.random=rng(r.level*3749);
   const order=[0,1,2,3,4,5];
   for(let i=5;i>0;i--){const j=Math.floor(r.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
   r.order=order.slice(0,r.kind==='relay'?3:r.kind==='order'?4:6);
@@ -93,6 +93,19 @@ export function startTrial(G,r){
     if(r.boss){
       r.zone=add(new T.Mesh(new T.CircleGeometry(1,32).rotateX(-Math.PI/2),
         new T.MeshBasicMaterial({color:0xff305c,transparent:true,opacity:.5,depthWrite:false})));
+      // UV radius stays in sync with the actual hit circle as it scales.
+      r.charge={value:0};
+      r.zone.material.onBeforeCompile=shader=>{
+        shader.uniforms.charge=r.charge;
+        shader.vertexShader='varying vec2 dangerUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n dangerUV=uv*2.0-1.0;');
+        shader.fragmentShader='uniform float charge; varying vec2 dangerUV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float radius=length(dangerUV);
+          float ring=max(smoothstep(.91,.96,radius),1.-smoothstep(.01,.055,abs(radius-charge)));
+          outgoingLight=mix(outgoingLight,vec3(1.,.78,.32),ring);
+          diffuseColor.a=mix(diffuseColor.a,.96,ring);
+          #include <opaque_fragment>`);
+      };
       r.zone.visible=false;
     }
   }
@@ -111,8 +124,8 @@ function wave(G,r){
   const count=boss?1:r.level<4?1:2;
   for(let i=0;i<count;i++){
     const e=G.spawnEnemy(r.kind,center+(count===1?0:i?3:-3),-1,boss);
-    const hp=boss?90+4*Math.min(42,r.level):Math.min(75,25+r.level*2);
-    e.def={...e.def,hp,dmg:boss?11:6,sp:boss?1.55:1.8};
+    const hp=boss?5*(90+4*Math.min(42,r.level)):Math.min(75,25+r.level*2);
+    e.def={...e.def,hp,dmg:boss?22:6,sp:boss?2.15:1.8};
     e.hp=hp;e.rg=boss?1.45:1;e.story=true;e.state='chase';r.mobs.push(e);
   }
 }
@@ -120,6 +133,13 @@ function pulse(G,r,p,dt){
   const e=r.mobs[0];
   if(!e.boss||e.state==='dead'){r.zone.visible=false;return;}
   const fury=e.hp<=e.def.hp/2;
+  const phase=e.hp<=e.def.hp*.2?3:fury?2:1;
+  if(phase!==(r.phase||1)){
+    e.def.sp=phase===3?3.25:phase===2?2.75:2.15;
+    play('bell',.48,0,.72);G.fx.burst(e.x,e.y+1,e.z,0xff964a,20,3,1);
+    emit('banner',phase===3?'Fúria final!':phase===2?'O chefe acelerou!':'Primeira fase',1.3);
+  }
+  r.phase=phase;
   r.cool-=dt;
   if(r.cool<=0&&!r.zone.visible){
     const type=Math.floor(r.level/5)%3;
@@ -127,7 +147,9 @@ function pulse(G,r,p,dt){
     r.zone.position.set(type===1?e.x:p.x,.065,type===1?e.z:p.z);
     r.radius=type===1?4.2:type===2?2.7:2;
     r.zone.visible=true;
-    r.warning=fury?1.3:1.9;chime(0,.25);
+    r.charge.value=0;
+    r.warning=r.duration=phase===3?.82:fury?.95:1.25;
+    chime(0,.25);
     if(e.type==='skeleton')r.radius=3.6;
     if(e.type==='darkknight')r.radius=fury?4.4:3.4;
     if(e.type==='ghost')r.zone.position.set(p.x,.065,p.z);
@@ -135,9 +157,9 @@ function pulse(G,r,p,dt){
     return;
   }
   if(!r.zone.visible)return;
-  r.warning-=dt;r.zone.material.opacity=.44+.16*Math.sin(r.time*14);
+  r.warning-=dt;r.charge.value=1-Math.max(0,r.warning/r.duration);r.zone.material.opacity=.44+.16*Math.sin(r.time*14);
   if(r.warning<=0){
-    r.zone.visible=false;r.cool=fury?2:3.4;
+    r.zone.visible=false;r.cool=phase===3?.58:fury?.7:1.4;play('thud',.55,0,.68);
     const q=r.zone.position;
     if(e.type==='ghost'){
       e.x=e.hx=2*center-q.x;e.z=e.hz=-q.z;
@@ -147,7 +169,7 @@ function pulse(G,r,p,dt){
       if(e.type==='vampire')e.hp=Math.min(e.def.hp,e.hp+12);
       if(e.type==='orc'){G.player.vel.y=3;G.player.vel.z+=3;}
       if(e.type==='zombie')G.player.stamina=Math.max(0,G.player.stamina-20);
-      S.hp=Math.max(0,S.hp-12);G.lastHurt=G.time;emit('hp');emit('hurt',false);
+      S.hp=Math.max(0,S.hp-24);G.lastHurt=G.time;emit('hp');emit('hurt',false);
       G.player.pulse(.4,80);if(!S.hp)G._knockedOut(e.def.n);
     }
   }
@@ -182,7 +204,14 @@ export function trialTick(G,r,dt,complete){
         r.step++;chime(pad,.36);G.fx.burst(p.x,.5,p.z,0xffd96a,12,2,1);
         if(r.combat){
           const e=r.mobs.find(m=>m.state!=='dead');
-          if(e)G.storyHit(e,28);
+          if(e){
+            if(r.boss){
+              r.chain=r.timer<r.chainUntil?Math.min(4,r.chain+1):1;
+              r.chainUntil=r.timer+4.5;
+              if(r.chain===4){play('power',.36);G.fx.burst(p.x,1,p.z,0x53f8fc,14,3,1);}
+            }
+            G.storyHit(e,r.boss?28+4*(r.chain-1):28);
+          }
         }
       }else if(r.kind==='order'){
         r.step=0;r.preview=6;S.toast('Tente outra vez. Observe a sequência.');
@@ -200,7 +229,7 @@ export function trialTick(G,r,dt,complete){
       }else{
         const e=alive[0];
         G.modeLabel=r.zone?.visible?'Saia do círculo vermelho ou pule!':
-          (r.boss?e.def.n+' · '+e.hp+'/'+e.def.hp:'Onda '+r.round+'/2 · '+alive.length)+' · Patas ou cristal';
+          (r.boss?e.def.n+' · F'+(r.phase||1)+' · '+e.hp+'/'+e.def.hp:'Onda '+r.round+'/2 · '+alive.length)+ (r.boss&&r.timer<r.chainUntil?' · Combo '+r.chain+'/4':' · Patas ou cristal');
       }
     }else{
       r.won=r.step===r.order.length;
