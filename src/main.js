@@ -1,4 +1,4 @@
-import {drawCardboard} from './cardboard.js';
+import {drawCardboard,releaseCardboard} from './cardboard.js';
 import {natal} from './natal.js';
 import {crystalSkins} from './crystal.js';
 import * as THREE from 'three';
@@ -344,7 +344,7 @@ async function enterCardboard() {
   setTimeout(() => { if (noGyro || !player.devOK) S.toast('Sem sensor de movimento: arraste o dedo na tela para olhar', '#ff9a8a'); }, 6000);
 }
 $('card').onclick = enterCardboard;
-self.RVcard = { exit() { cardboard = false; player.card = false; if (touch.want()) { touch.init(player, canvas); touch.show(true); } renderer.setScissorTest(false); resize(); if (document.exitFullscreen && document.fullscreenElement) document.exitFullscreen(); }, get on() { return cardboard; }, enter: enterCardboard };
+self.RVcard = { exit() { releaseCardboard(); cardboard = false; player.card = false; if (touch.want()) { touch.init(player, canvas); touch.show(true); } renderer.setScissorTest(false); resize(); if (document.exitFullscreen && document.fullscreenElement) document.exitFullscreen(); }, get on() { return cardboard; }, enter: enterCardboard };
 
 // ---------- loop ----------
 let photoReq = false, shotHud = null, comfortVig = store.get('vignette', true);

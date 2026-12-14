@@ -5,6 +5,7 @@ import { ACHIEVEMENTS } from './data.js';
 
 // Pelagem, detalhes, chapéu, roupa e adereço tridimensional de cada conquista.
 const designs = {
+  aero30:'a0fff4 00df94 0 0 aeroCat',
   astro:'fff5f3 ff776b 0 0 astronaut',
   echoTrial:'627acf ffe497 0 4 crystal',echoBoss:'21316b 80ffe3 8 0 cape',echoFinal:'ffab46 fff7c8 9 0 wing',
   fest0:'f96f42 ffef74 0 7 bolts', fest1:'594593 ffdd89 1 0 keys',

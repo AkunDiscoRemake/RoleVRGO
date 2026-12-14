@@ -1,3 +1,4 @@
+import {aeroCat,aeroPaw} from './aeroCat.js';
 import {birthday,anniversary,partyPaw} from './anniversary.js';
 import {dressNatal,mitten} from './natal.js';
 import {crystal,crystalClaws} from './crystal.js';
@@ -234,7 +235,9 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if(special===birthday){
+  if(award?.kind==='aeroCat'){
+    aeroCat(b,NECK,extra?.tracked);
+  }else if(special===birthday){
     anniversary(b,NECK,extra?.tracked);
   }else if(award?.kind==='natal'){
     dressNatal(b,NECK,extra?.tracked,award,rgb);
@@ -344,7 +347,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 10) { for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; b.box(0.045, 0.045, 0.045, Math.sin(a) * 0.19, 0.71 - Math.cos(a) * 0.03, -Math.cos(a) * 0.16, white, 0); } }
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
-  if(award && award.kind!=='fisher' && award.kind!=='crystal' && award.kind!=='natal')adorn(b,award,rgb);
+  if(award && award.kind!=='aeroCat' && award.kind!=='fisher' && award.kind!=='crystal' && award.kind!=='natal')adorn(b,award,rgb);
   if (special && special!==birthday) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca
@@ -569,8 +572,8 @@ export class HandPool {
     this.mittens.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.mittens.count=this.mn=0;
     scene.add(this.mittens);
-    this.partyPaws=[false,true].map(side=>{
-      const mesh=new THREE.InstancedMesh(partyPaw(side),new THREE.MeshLambertMaterial({vertexColors:true}),max);
+    this.partyPaws=[false,true,false,true].map((side,i)=>{
+      const mesh=new THREE.InstancedMesh(i<2?partyPaw(side):aeroPaw(side),new THREE.MeshLambertMaterial({vertexColors:true}),max);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);return mesh;
     });
@@ -579,8 +582,8 @@ export class HandPool {
   begin() { this.n = 0; this.sn = 0; this.cn = 0; this.mn = 0; for(const mesh of this.partyPaws)mesh.count=0; }
   hand(x, y, z, r, color, skin, yaw=0, side=0) {
     if (this.n >= this.max) return;
-    if(skin===birthday.id){
-      const mesh=this.partyPaws[side?0:1];
+    if(skin===birthday.id||skin==='award_aero30'){
+      const mesh=this.partyPaws[(skin===birthday.id?0:2)+(side?0:1)];
       if(mesh.count<this.max)mesh.setMatrixAt(mesh.count++,this._m.makeRotationY(yaw).setPosition(x,y,z));
       return;
     }
