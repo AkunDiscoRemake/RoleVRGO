@@ -327,7 +327,7 @@ export const ui = {
   goHome() { if (home.goMine(G)) this.hide(); },
   p_q_travel() {
     this.qhead('🗺 Viajar');
-    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || id === 'granny' || S.d.maps.indexOf(id) >= 0);
+    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || S.d.maps.indexOf(id) >= 0);
     const ids = ['home', 'granny', ...maps.filter(id=>id!=='granny')], off = this.qpager(ids.length, 6);
     ids.slice(off, off + 6).forEach((id, i) => {
       if (id === 'home') this.qrow(i, '🏠 Ir para minha casa', home.mine() ? 'Você está aqui' : 'Toque para viajar', () => this.goHome(), { off: home.mine(), bg: '#3a9a5a' });
@@ -437,11 +437,11 @@ export const ui = {
   update(dt) {
     // HUD
     for (const t of this.toasts) t.life -= dt; if (this.toasts.length && this.toasts[0].life <= 0) { this.toasts.shift(); this.hudDirty = true; }
-    const machine=G.world?.echoes?.active>=0&&!this.open;
+    const machine=(G.world?.terror||G.world?.echoes)?.active>=0&&!this.open;
     if(machine||this.machineLast!==machine){this.hudDirty=true;this.hudT=Math.min(this.hudT,.033);this.machineLast=machine;}
     this.hudT -= dt; if (this.hudDirty && this.hudT <= 0) { this.hudDirty = false; this.hudT = machine ? .033 : .2; this.drawHud(); }
     this.cross.visible = this.player.desktop;
-    const modeLabel = !(G.festival?.id>=0) && G.mapId!=='echoes' && G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
+    const modeLabel = !(G.festival?.id>=0) && G.mapId!=='echoes' && G.mapId!=='terror' && G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
     if (modeLabel !== this._ml) { this._ml = modeLabel; this.hudDirty = true; }
     if (this.chatT > 0) { this.chatT -= dt; this.chatPlane.material.opacity = Math.min(1, this.chatT); this.chatPlane.visible = this.chatT > 0 && !(this.open && this.page === 'kb'); }
     if (this.bannerT > 0) { this.bannerT -= dt; this.banner.material.opacity = Math.min(1, this.bannerT * 2); this.banner.scale.setScalar(1 + Math.max(0, this.bannerT - (this.bannerT > 0 ? 0 : 0)) * 0); if (this.bannerT <= 0) this.banner.visible = false; }
@@ -531,7 +531,7 @@ export const ui = {
   },
   p_map() {
     const ev = currentEvent(net.now()), shown = ev.active ? ev : eventInBlock(ev.block + 1); this.text(20, 80, 'Viagem rápida (mapas já visitados)', { c: '#bfe6ff' });
-    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || id === 'granny' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%9)*81,y=97+Math.floor(i/9)*55;
+    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%9)*81,y=97+Math.floor(i/9)*55;
       this.btn(x,y,77,51,'', () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#604abd' });
       const ctx=this.g, hue=(themes[id]||themes.village)[2];
       ctx.fillStyle='#'+hue.toString(16).padStart(6,'0');
@@ -968,7 +968,7 @@ export const ui = {
   // ---------- HUD ----------
   drawHud() {
     const g = this.hg, d = S.d; g.clearRect(0, 0, 512, 160); if (!d) return;
-    const timing=G.world?.echoes?.active>=0&&!this.open;
+    const timing=(G.world?.terror||G.world?.echoes)?.active>=0&&!this.open;
     let y = 94; for (let i = timing?-1:this.toasts.length - 1; i >= ((G.adminLabel || this._ml) ? Math.max(0, this.toasts.length - 2) : 0); i--) { const t = this.toasts[i]; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; let s = t.t; while (s.length > 4 && g.measureText(s).width > 490) s = s.slice(0, -2); const w = g.measureText(s).width + 20; g.fillStyle = 'rgba(49,29,90,0.94)'; roundRect(g, 256 - w / 2, y - 14, w, 28, 9); g.fill(); g.fillStyle = t.c; g.fillText(s, 256, y + 1); y -= 31; }
     g.fillStyle = 'rgba(42,25,82,0.93)'; roundRect(g, 26, 112, 460, 44, 14); g.fill();
     g.textAlign = 'left'; g.font = 'bold 20px "Trebuchet MS",sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText('Nv ' + d.level, 40, 134);
@@ -986,7 +986,7 @@ export const ui = {
     if (this._ml) { g.textAlign = 'center'; g.font = 'bold 19px "Trebuchet MS",sans-serif'; const s3 = this._ml, w3 = Math.min(500, g.measureText(s3).width + 20), y3 = G.adminLabel ? 40 : 15; g.fillStyle = infect.myInf ? 'rgba(40,90,10,0.88)' : 'rgba(20,40,20,0.8)'; roundRect(g, 256 - w3 / 2, y3 - 13, w3, 26, 8); g.fill(); g.fillStyle = infect.myInf ? '#c8ff80' : '#e8ffd8'; g.fillText(s3, 256, y3,480); }
     if (G.adminLabel) { g.textAlign = 'center'; g.font = 'bold 18px "Trebuchet MS",sans-serif'; let s2 = G.adminLabel; while (s2.length > 4 && g.measureText(s2).width > 480) s2 = s2.slice(0, -2); const w2 = g.measureText(s2).width + 18; g.fillStyle = 'rgba(120,70,10,0.82)'; roundRect(g, 256 - w2 / 2, 2, w2, 24, 8); g.fill(); g.fillStyle = '#ffe9a8'; g.fillText(s2, 256, 15); }
     if (this.combo > 1) { g.textAlign = 'center'; g.font = 'bold 22px "Trebuchet MS",sans-serif'; g.fillStyle = '#ff9a40'; g.fillText('COMBO x' + this.combo, 256, G.adminLabel ? 40 : 14); }
-    const check=G.world?.echoes;
+    const check=G.world?.terror||G.world?.echoes;
     if(timing){
       g.fillStyle='#231b47';roundRect(g,48,58,416,46,14);g.fill();
       g.fillStyle='#786b9c';roundRect(g,62,74,388,14,7);g.fill();

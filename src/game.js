@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { World, worldMat, matU, glossify } from './world.js';
 import { MAPS, initPrims, PORTAL_COLORS, MAP_ICONS } from './maps.js';
 import './maps2.js';
+import {terrorNet} from './terror.js';
 import {grannyNet} from './granny.js';
 import './maps3.js';
 import './aurora.js';
@@ -128,7 +129,7 @@ export const G = {
     E.dummy = (x, z) => E.dummies.push({ x, z }); E.zone = (type, x, z, r) => E.zones.push({ type, x, z, r }); E.lamp = (x, y, z, c) => E.lamps.push({ x, y, z, c: c || 0xffd890 });
     E.sign = (text, x, y, z) => E.signs.push({ text, x, y, z }); E.board = (x, z, yaw) => E.boards.push({ x, z, yaw }); E.spring = (x, z, p) => E.springs.push({ x, z, p }); E.enemies = []; E.enemy = (type, x, z, boss) => E.enemies.push({ type, x, z, boss }); E.schools = []; E.school = (x, y, z, r, n) => E.schools.push({ x, y, z, r, n }); E.bubbleN = 0; E.bubbles = (n) => { E.bubbleN = n; }; E.rainbow = (x, z, r) => { E.rb = { x, z, r }; }; E.trees = []; E.tree = (x, z, model) => E.trees.push({ x, z, model: model || 'nature/tree_default' }); E.falls = []; E.waterfall = (x, y1, z, y0, wd) => E.falls.push({ x, y1, z, y0, wd });
     def.build(w, E, rng(hashStr(id)));
-    if (!def.custom && !def.home && id!=='granny') decorate(weather.seasonNow(), id, w, E); // Natal, Halloween, Ano Novo
+    if (!def.custom && !def.home && id!=='granny' && id!=='terror') decorate(weather.seasonNow(), id, w, E); // Natal, Halloween, Ano Novo
     w.swim = !!def.swim; matU.uTiles.value = id === 'pool' ? 1 : 0; matU.uGloss.value = id === 'pool' ? 0.6 : id === 'neon' ? 0.85 : id === 'aero' || (def.custom && def.sky[0] === 0x4cc6ff) ? 1 : 0; matU.uCaust.value = def.swim ? 1 : 0;
     this.mapJt = net.online && net.now ? net.now() : Date.now(); /* hora de entrada no mapa: o mais antigo hospeda os Scripts */
     this.world = w; this.E = E; this.def = def; this.mapId = id; this.baseGloss = matU.uGloss.value;
@@ -322,6 +323,7 @@ export const G = {
     if (e.t === 'vc') { voice.signal(e); return; }
     if (['heal', 'class', 'whistle', 'ext', 'shopq', 'shopl', 'buy', 'sold'].indexOf(e.t) >= 0) { jobs.onNet(e); return; }
     if (e.t === 'nk') { infect.onNet(e); return; }
+    if (e.t === 'terror') { terrorNet(this,e); return; }
     if (e.t === 'granny') { grannyNet(this,e); return; }
     if (e.t === 'gp') { gp.onNet(e); return; }
     if (e.t === 'kbd') { const r = this.remotes.get(e.f); if (r && r.av.root.visible) { const p = r.av.root.position, d = Math.hypot(p.x - this.player.pos.x, p.z - this.player.pos.z); if (d < 30) { keyboardTune(Math.max(0.15, 1 - d / 30)); this.fx.burst(p.x, p.y + 1, p.z, 0xffe28a, 14, 2, 1.5); r.av.say('🎹🎶', 3); } } return; }
