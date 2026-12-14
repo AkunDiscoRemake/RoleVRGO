@@ -1,3 +1,4 @@
+import {natal} from './natal.js';
 import {crystalSkins} from './crystal.js';
 import * as T from 'three';
 import { ACHIEVEMENTS } from './data.js';
@@ -40,7 +41,7 @@ export const rewards = ACHIEVEMENTS.map(a=>{
   const [fur,detail,hat,outfit,kind]=designs[a.id].split(' ');
   return {id:'award_'+a.id,ach:a.id,n:a.n,fur:'#'+fur,fur2:'#'+detail,hat:+hat,outfit:+outfit,kind};
 });
-const byId=new Map([...rewards,...crystalSkins].map(r=>[r.id,r]));
+const byId=new Map([...rewards,...crystalSkins,...natal].map(r=>[r.id,r]));
 export const rewardFor=id=>byId.get(id);
 
 // As peças seguem a animação do tronco. Todos os enfeites entram na mesma malha do gato.

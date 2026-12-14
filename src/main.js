@@ -1,3 +1,4 @@
+import {natal} from './natal.js';
 import {crystalSkins} from './crystal.js';
 import * as THREE from 'three';
 import { loadModels, audioInit, setVolume, play } from './assets.js';
@@ -72,7 +73,7 @@ for (const [radius,y,color] of [[.78,-.04,0xffeb9d],[.84,-.15,0xff6996]]) {
 }
 const pcam = new THREE.PerspectiveCamera(40, 1, 0.1, 20); pcam.position.set(0, 0.85, 3.4); pcam.lookAt(0, 0.62, 0);
 let look = cleanLook(store.get('look', null) || defaultLook()); let pcat = null;
-function setPreview() { if (pcat) { stage.remove(pcat.root); pcat.dispose(); } pcat = new CatAvatar({ ...look, skin: allowedSkin(look.skin, S.d && S.d.level, admin.is, S.d?.ach,S.d?.crystal) }, '', { noTag: true }); stage.add(pcat.root); }
+function setPreview() { if (pcat) { stage.remove(pcat.root); pcat.dispose(); } pcat = new CatAvatar({ ...look, skin: allowedSkin(look.skin, S.d && S.d.level, admin.is, S.d?.ach,S.d?.crystal,S.d?.natal) }, '', { noTag: true }); stage.add(pcat.root); }
 function layoutPreview() {
   const narrow = innerWidth <= 900;
   const pixelsToWorld = 2 * 3.4 * Math.tan(THREE.MathUtils.degToRad(pcam.fov / 2)) / innerHeight;
@@ -99,6 +100,7 @@ function buildAngel() { // nível 100: escolher antes de começar se entra como 
 }
 function buildSpecialSkins() {
   const skins = SPECIAL_SKINS.filter((s) => canWearSkin(s, S.d && S.d.level, admin.is));
+  if(S.d?.natal)skins.push(...natal);
   if(S.d?.crystal)skins.push(...crystalSkins);
   skins.push(...rewards.filter(r=>S.d?.ach.includes(r.ach)));
   $('specialBox').hidden = !skins.length;
@@ -263,7 +265,7 @@ async function gate() {
 function start(map = null) {
   if (started) return; started = true;
   clearTimeout(directoryTimer);
-  look.skin = allowedSkin(look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal);
+  look.skin = allowedSkin(look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal,S.d.natal);
   S.name = ($('name').value || 'Gato').trim().slice(0, 16) || 'Gato'; if (look._gift != null) { if (S.d && S.d.hats.indexOf(look._gift) < 0) S.d.hats.push(look._gift); delete look._gift; } S.look = look; look.angel = (S.d.angel.got ? S.angelOn() : S.d.level >= 100 && !(S.d.angel.pref && !S.d.angel.on)) ? 1 : 0; store.set('name', S.name); store.set('look', look); store.set('room', chosen);
   $('lobby').style.display = 'none'; $('hint').style.display = 'block';
   if (!$('vr').disabled) $('vr2').style.display = 'block';

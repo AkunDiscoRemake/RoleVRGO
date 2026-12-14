@@ -1,3 +1,4 @@
+import {dressNatal,mitten} from './natal.js';
 import {crystal,crystalClaws} from './crystal.js';
 import { astronaut } from './astronaut.js';
 import { rewardFor, adorn } from './rewards.js';
@@ -46,8 +47,9 @@ export const SPECIAL_SKINS = [
   { id: 'eclipse-vip', n: '◆ Eclipse Real', admin: true, fur: '#292540', fur2: '#7e466d', eyes: '#ff6ca8', cloth: '#231a39', trim: '#985ed6', glow: '#ff7396' }
 ];
 export function canWearSkin(skin, level, isAdmin) { return skin.admin ? !!isAdmin : level >= skin.level; }
-export function allowedSkin(id, level, isAdmin, achievements, hasCrystal=false) {
+export function allowedSkin(id, level, isAdmin, achievements, hasCrystal=false, hasNatal=false) {
   const award=rewardFor(id);
+  if(award?.kind==='natal')return hasNatal===true?id:'';
   if(award?.kind==='crystal')return hasCrystal?id:'';
   if(award)return Array.isArray(achievements) && achievements.includes(award.ach) ? id : '';
   const skin = SPECIAL_SKINS.find((s) => s.id === id);
@@ -231,7 +233,9 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if(award?.kind==='crystal'){
+  if(award?.kind==='natal'){
+    dressNatal(b,NECK,extra?.tracked,award,rgb);
+  }else if(award?.kind==='crystal'){
     crystal(b,NECK,extra?.tracked,fur,f2,rgb(look.fur,.56));
   }else if(award?.kind==='astronaut'){
     astronaut(b,NECK,extra?.tracked);
@@ -337,7 +341,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 10) { for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; b.box(0.045, 0.045, 0.045, Math.sin(a) * 0.19, 0.71 - Math.cos(a) * 0.03, -Math.cos(a) * 0.16, white, 0); } }
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
-  if(award && award.kind!=='fisher' && award.kind!=='crystal')adorn(b,award,rgb);
+  if(award && award.kind!=='fisher' && award.kind!=='crystal' && award.kind!=='natal')adorn(b,award,rgb);
   if (special) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca
@@ -555,12 +559,25 @@ export class HandPool {
     this.claws.frustumCulled=false;
     this.claws.count=this.cn=0;
     scene.add(this.claws);
+    this.mittens=new THREE.InstancedMesh(mitten(),this.mesh.material,max);
+    this.mittens.frustumCulled=false;
+    this.mittens.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mittens.setColorAt(0,new THREE.Color());
+    this.mittens.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.mittens.count=this.mn=0;
+    scene.add(this.mittens);
     this._m = new THREE.Matrix4(); this._c = new THREE.Color();
   }
-  begin() { this.n = 0; this.sn = 0; this.cn = 0; }
+  begin() { this.n = 0; this.sn = 0; this.cn = 0; this.mn = 0; }
   hand(x, y, z, r, color, skin, yaw=0) {
     if (this.n >= this.max) return;
     const pack=rewardFor(skin);
+    if(pack?.kind==='natal'){
+      if(this.mn>=this.max)return;
+      this.mittens.setMatrixAt(this.mn,this._m.makeRotationY(yaw).setPosition(x,y,z));
+      this.mittens.setColorAt(this.mn++,this._c.set(color));
+      return;
+    }
     if(pack?.kind==='crystal'){
       this._m.makeRotationY(yaw).setPosition(x,y,z);
 
@@ -571,6 +588,8 @@ export class HandPool {
   }
   blob(x, y, z, r) { if (this.sn >= this.max) return; this._m.makeScale(r, 1, r).setPosition(x, y + 0.03, z); this.shadow.setMatrixAt(this.sn++, this._m); }
   end(showShadows) {
+    this.mittens.count=this.mn;
+    if(this.mn)this.mittens.instanceMatrix.needsUpdate=this.mittens.instanceColor.needsUpdate=true;
     this.claws.count=this.cn;
     if(this.cn)this.claws.instanceMatrix.needsUpdate=this.claws.instanceColor.needsUpdate=true;
     this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;

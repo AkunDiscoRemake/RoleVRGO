@@ -1,3 +1,4 @@
+import {natal,buyNatal,missing,price as natalPrice} from './natal.js';
 import {crystalSkins,buyCrystal,crystalPrice} from './crystal.js';
 import {passport,trails,cycleTrail,rank,ranks,goals,claim} from './rider.js';
 import * as THREE from 'three';
@@ -230,7 +231,41 @@ export const ui = {
       const available = skin.ach || canWearSkin(skin, S.d.level, admin.is);
       this.qrow(index + 1, skin.n, skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
     });
-    this.btn(224,416,320,40,S.d.crystal?'◆ Crystal · 5 skins':'◆ Pack Crystal · 20.000 moedas',()=>{this.page='q_crystal';this.scroll=0;},{bg:'#8342cd'});
+    this.btn(224,414,154,43,'◆ Crystal',()=>{this.page='q_crystal';this.scroll=0;},{bg:'#8342cd',fs:17});
+    this.btn(386,414,158,43,'🎄 Pack Natal',()=>{this.page='q_natal';this.scroll=0;this.altNatal=false;},{bg:'#197054',fs:17});
+  },
+  p_q_natal(){
+    this.qhead('Pack Natal',true);
+    this.btn(224,14,70,38,'◀',()=>{this.page='q_skins';this.scroll=0;},{bg:'#33355a'});
+    const d=S.d,left=missing(d,MAP_ORDER),owned=d.natal===true;
+    const skins=natal.filter((_,i)=>i%2===(this.altNatal?1:0));
+    if(owned){
+      skins.forEach((k,i)=>this.qrow(i,k.n,'Toque para equipar',()=>{
+        S.look.skin=k.id;this._look();
+      },{sel:S.look.skin===k.id,bg:i%2?'#216653':'#a33449'}));
+      this.qrow(5,this.altNatal?'Ver cores originais':'Ver cores Aurora','5 trajes · 2 cores cada',()=>{this.altNatal=!this.altNatal;},{bg:'#564391'});
+      return;
+    }
+    this.text(384,87,'5 trajes · 2 cores cada',{a:'center',fs:20,c:'#ffdc87'});
+    this.text(384,123,'Noel · Rena · Nevasca',{a:'center',fs:18});
+    this.text(384,150,'Gingerbread · Estrela',{a:'center',fs:18});
+    this.qrow(2,'Mapas visitados · '+(MAP_ORDER.length-left.length)+'/'+MAP_ORDER.length,left.length?'Ver os mapas que faltam':'Todos visitados',()=>{
+      this.page='q_natal_maps';this.scroll=0;
+    },{bg:'#28645d',off:!left.length});
+    this.qrow(3,'Saldo · '+d.coins+' moedas',d.coins<natalPrice?'Faltam '+(natalPrice-d.coins)+' moedas':'Saldo suficiente',()=>{},{bg:'#614077'});
+    this.qrow(5,'Comprar · 32.000 moedas',S.sandbox?'Saia do modo sandbox':'Compra única · inclui todas as cores',()=>{
+      if(buyNatal(S,MAP_ORDER)){
+        S.look.skin=natal[0].id;this._look();S.toast('Natal desbloqueado! Noel equipado.');
+      }
+    },{off:!!left.length||d.coins<natalPrice||S.sandbox,bg:'#197054'});
+  },
+  p_q_natal_maps(){
+    this.qhead('Faltam visitar',true);
+    this.btn(224,14,70,38,'◀',()=>{this.page='q_natal';this.scroll=0;},{bg:'#33355a'});
+    const left=missing(S.d,MAP_ORDER),off=this.qpager(left.length,5);
+    left.slice(off,off+5).forEach((id,i)=>this.qrow(i,MAP_ICONS[id]+' '+MAPS[id].name,
+      'Entre pelo portal na Vila',()=>{},{bg:'#3b4168'}));
+    this.qrow(5,'Ir para a Vila','Procure os portais dos mapas',()=>{this.hide();G.travel('village');},{off:G.mapId==='village',bg:'#20634e'});
   },
   p_q_crystal(){
     this.qhead('◆ Crystal',true);
@@ -615,7 +650,7 @@ export const ui = {
     CAT_MODEL_STYLES.forEach((style, i) => this.btn(174 + i * 142, 411, 136, 36, style.name, () => { L.modelStyle = style.id; this._look(); }, { sel: L.modelStyle === style.id, bg: '#33355a', fs: 16 }));
     const s = d.stats; this.text(20, 475, 'Minérios ' + (s.mine || 0) + ' · Golpes ' + (s.hit || 0) + ' · Vitórias ' + (s.ko || 0) + ' · Peixes ' + (s.fish || 0) + ' · Baús ' + (s.chest || 0) + ' · Segredos ' + d.secrets.length, { fs: 15, c: '#9cf09c' });
   },
-  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
+  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal,S.d.natal); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
   p_emotes() {
     this.text(20, 80, 'Emotes e gestos — os outros jogadores veem a animação', { c: '#bfe6ff', fs: 18 });
     EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 74, 220, 64, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#604abd' }));

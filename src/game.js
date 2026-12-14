@@ -101,7 +101,7 @@ export const G = {
     const wanted = meta.look && meta.look.skin;
     if (!wanted) return '';
     if (meta.admin && !admin.ids.has(id)) admin.refreshIds();
-    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id), [meta.award],meta.crystal===true);
+    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id), [meta.award],meta.crystal===true,meta.natal===true);
     return wanted;
   },
   practiceEvent(ev) {
@@ -267,7 +267,7 @@ export const G = {
   // liga/desliga a forma de Gato-Anjo (só nível 100+)
   setAngel(on) { if (on && !S.d.angel.got) return; S.d.angel.on = on ? 1 : 0; S.look.angel = S.angelOn() ? 1 : 0; emit('look'); emit('meta'); S.touch(); },
   keyboard() { if (!S.angelOn()) return; const n = this.time; if (n - (this._kbT || -9) < 3) return; this._kbT = n; keyboardTune(1); if (net.online) net.send('kbd', {}); const p = this.player.pos; this.fx.burst(p.x, p.y + 1, p.z, 0xffe28a, 20, 2, 1.5); S.toast('🎹🎶', '#ffe28a'); },
-  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, crystal:!!S.d.crystal, award: S.d.ach.find(a=>a===rewardFor(S.look.skin)?.ach) || '', level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
+  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, crystal:!!S.d.crystal, natal:S.d.natal===true, award: S.d.ach.find(a=>a===rewardFor(S.look.skin)?.ach) || '', level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
 
   // ================= eventos de rede e de jogo =================
   _bindEvents() {
@@ -286,7 +286,7 @@ export const G = {
     on('party', () => { this.remotes.forEach((r) => { r.av.tagColor = this._tagColor(r.id, r.meta); r.av.drawTag(); }); });
     on('inbox', (m) => this._inbox(m));
     on('admins', () => this.remotes.forEach((r) => {
-      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id), [r.meta.award],r.meta.crystal===true);
+      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id), [r.meta.award],r.meta.crystal===true,r.meta.natal===true);
       if (r.meta.look && r.av.look.skin !== skin) {
         r.meta.look.skin = skin;
         r.av.setLook({ ...r.meta.look, inf: r.av.look.inf });
