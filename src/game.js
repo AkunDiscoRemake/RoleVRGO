@@ -694,7 +694,7 @@ export const G = {
           for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 9 + Math.random() * 5; const e = this.spawnEnemy(boss ? 'orc' : types[Math.floor(Math.random() * Math.min(4, ev.wave + 1))], P.pos.x + Math.cos(a) * r, P.pos.z + Math.sin(a) * r, boss); if (e) { e.inv = true; e.state = 'chase'; } } } } }
       else if (ev.ev === 'treasure') { const key = ev.t0 + ':' + this.mapId; if (this._tKey !== key && this.world) { this._tKey = key; this._spawnTreasure(ev.t0); } const found = this.tChests.filter((c) => c.open).length; label = '🗝 Caça ao Tesouro · ' + found + '/' + this.tChests.length + ' neste mapa · ' + mm; }
     }
-    for (const fx of ['speed', 'jump', 'lowgrav', 'fly', 'rainbow', 'gold', 'disco']) if (admin.has(fx)) { label += (label ? '  ·  ' : '') + { speed: '⚡', jump: '🦘', lowgrav: '🪐', fly: '🕊', rainbow: '🌈', gold: '✨', disco: '🪩' }[fx] + ' ' + Math.ceil((admin.effects[fx] - now) / 1000) + 's'; }
+    for (const fx of ['speed', 'jump', 'lowgrav', 'fly', 'rainbow', 'gold', 'disco']) if (admin.has(fx)) { label += (label ? '  ·  ' : '') + { speed: '⚡', jump: '🦘', lowgrav: '🪐', fly: '🕊', rainbow: '🌈', gold: '✨', disco: '🪩' }[fx] + ' ' + Math.ceil((admin.effectUntil(fx) - now) / 1000) + 's'; }
     if (label !== this.adminLabel) { this.adminLabel = label; emit('hp'); }
     this._drops(dt); this._treasure(dt);
   },

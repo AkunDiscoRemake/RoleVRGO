@@ -129,6 +129,6 @@ if (!Promise.allSettled) Promise.allSettled = function (ps) { return Promise.all
 if (!self.queueMicrotask) self.queueMicrotask = function (f) { Promise.resolve().then(f); };
 if (!String.prototype.padStart) String.prototype.padStart = function (n, c) { var s = String(this); c = c || ' '; while (s.length < n) s = c + s; return s; };
 </script>
-<script src="dist/game.js?v=terror-1" onerror="document.getElementById('status').textContent='Não foi possível baixar o jogo. Recarregue a página.';document.getElementById('vr').textContent='VR indisponível';"></script>
+<script src="dist/game.js?v=central-1" onerror="document.getElementById('status').textContent='Não foi possível baixar o jogo. Recarregue a página.';document.getElementById('vr').textContent='VR indisponível';"></script>
 </body>
 </html>

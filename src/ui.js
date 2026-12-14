@@ -1,3 +1,4 @@
+import {central} from './adminHub.js';
 import {natal,buyNatal,missing,price as natalPrice} from './natal.js';
 import {crystalSkins,buyCrystal,crystalPrice} from './crystal.js';
 import {passport,trails,cycleTrail,rank,ranks,goals,claim} from './rider.js';
@@ -786,12 +787,13 @@ export const ui = {
   // ---------- Painel de admin ----------
   p_admin() {
     if (!admin.is) { this.page = 'map'; return; }
-    const a = this.adm || (this.adm = { sub: 'msg', tgt: 'all', dur: 120, qty: 5, boss: false, ip: 0 }), mk = G.def.netKey || G.mapId;
+    const a = this.adm || (this.adm = { sub: 'hub', tgt: 'all', dur: 120, qty: 5, boss: false, ip: 0 }), mk = G.def.netKey || G.mapId;
     const done = (p) => p.then((e) => { this.msg = e || '✔ Enviado'; this.dirty = true; });
-    [['msg', '📢 Mensagem'], ['spawn', '🎁 Spawnar'], ['fx', '✨ Efeitos'], ['ev', '🎉 Eventos'], ['pl', '👥 Jogadores'], ['rep', '🚩 Denúncias' + (admin.reports && admin.reports.length ? ' (' + admin.reports.length + ')' : '')], ['ban', '⛔ Banidos']].forEach((t, i) => this.btn(20 + i * 105, 62, 101, 36, t[1], () => { a.sub = t[0]; this.scroll = 0; this.msg = ''; if (t[0] === 'rep') admin.loadReports(); if (t[0] === 'ban') admin.loadBans(); }, { sel: a.sub === t[0], bg: '#5a4510', fs: 13 }));
+    [['hub','⚡ Central'], ['msg', '📢 Mensagem'], ['spawn', '🎁 Spawnar'], ['fx', '✨ Efeitos'], ['ev', '🎉 Eventos'], ['pl', '👥 Jogadores'], ['rep', '🚩 Denúncias' + (admin.reports && admin.reports.length ? ' (' + admin.reports.length + ')' : '')], ['ban', '⛔ Banidos']].forEach((t, i) => this.btn(20 + i * 91, 62, 88, 36, t[1], () => { a.sub = t[0]; if(a.hub)a.hub.ask=null; this.scroll = 0; this.msg = ''; if (t[0] === 'rep') admin.loadReports(); if (t[0] === 'ban') admin.loadBans(); }, { sel: a.sub === t[0], bg: '#5a4510', fs: 13 }));
     const T = (y) => { this.text(20, y + 18, 'Alvo:', { fs: 16, c: '#ffd76a' }); [['me', '🙋 Só eu'], ['map', '🗺 Este mapa'], ['all', '🌍 Todo mundo']].forEach((o, i) => this.btn(80 + i * 140, y, 134, 36, o[1], () => { a.tgt = o[0]; }, { sel: a.tgt === o[0], bg: '#33355a', fs: 15 })); };
     const D = (y, x0) => { this.text(x0, y + 18, 'Duração:', { fs: 16, c: '#ffd76a' }); [[30, '30 s'], [120, '2 min'], [300, '5 min'], [600, '10 min']].forEach((o, i) => this.btn(x0 + 84 + i * 76, y, 72, 36, o[1], () => { a.dur = o[0]; }, { sel: a.dur === o[0], bg: '#33355a', fs: 15 })); };
     const target = () => (a.tgt === 'all' ? 'all' : 'map:' + mk);
+    if(a.sub==='hub'){central(this,G,a,mk);return;}
     if (a.sub === 'msg') {
       this.text(20, 120, 'Mensagem global: aparece em faixa dourada no topo da visão de todos os jogadores online.', { fs: 15, b: false, c: '#dde', max: W - 40 });
       this.btn(20, 140, 360, 50, '⌨ Escrever mensagem global', () => this.keyboard('Mensagem global', '', 80, (t) => done(admin.send('msg', 'all', { text: t })), 'admin'), { bg: '#8a6a10', fs: 18 });

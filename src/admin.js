@@ -14,6 +14,20 @@ export const EVENTS_ADM = [
   ['party', '🎉 Festa', 'Confete, luzes coloridas e XP em dobro'], ['invasion', '👾 Invasão', 'Ondas de inimigos e um chefe no fim'], ['goldrain', '💰 Chuva de Ouro', 'Moedas e gemas caem do céu'],
   ['treasure', '🗝 Caça ao Tesouro', '5 baús dourados escondidos em cada mapa'], ['xp2', '⭐ XP em dobro', 'Todo XP vale o dobro'], ['night', '🌙 Noite eterna', 'Fica noite em todos os mapas'], ['day', '☀ Dia eterno', 'Fica dia em todos os mapas']
 ];
+export const shows=[
+  ['orbit','🪐 Órbita','Gravidade baixa e patas de arco-íris',['lowgrav','rainbow']],
+  ['comet','☄ Cometa','Supervelocidade e rastro dourado',['speed','gold']],
+  ['carnival','🎉 Carnaval','Disco, confete e arco-íris',['disco','rainbow']],
+  ['cloud','☁ Passeio nas nuvens','Voo e brilho dourado',['fly','gold']],
+  ['bounce','🦘 Pula-pula','Superpulo e arco-íris',['jump','rainbow']],
+  ['auroraShow','🌌 Aurora','Disco e gravidade baixa',['disco','lowgrav']]
+];
+const byShow=new Map(shows.map(s=>[s[0],s]));
+const sources=new Map();
+for(const [id,,,fx] of shows)for(const name of fx){
+  if(!sources.has(name))sources.set(name,[]);
+  sources.get(name).push(id);
+}
 export const admin = {
   is: false, ids: new Set(), effects: {}, event: null, ch: null, seen: new Set(), log: [], banned: new Set(), reports: null, bans: null,
   async login(pw, jeny = false) { const r = await net.rpc(jeny ? 'rv_admin_login_jeny' : 'rv_admin_login', { p_password: pw }); if (r && r.ok) { this.is = true; this.ids.add(net.id); emit('admin'); } return r || { ok: false }; },
@@ -60,13 +74,30 @@ export const admin = {
     else if (e.kind === 'unban') this.banned.delete(d.id);
   },
   applyEffect(fx, until, author, late) {
+    if(fx==='welcome'){if(!late){emit('adminHeal');emit('confetti');}return;}
+    if(fx==='showOff'){for(const [id] of shows)delete this.effects[id];return;}
+    if(byShow.has(fx)){
+      if(!(until>net.now()))return;
+      this.effects[fx]=until;
+      if(!late){
+        if(fx==='carnival')emit('confetti');
+        emit('banner',byShow.get(fx)[1]+' · '+author,4);play('event',.6);
+      }
+      return;
+    }
     if (fx === 'heal') { if (!late) emit('adminHeal'); return; } if (fx === 'confetti') { if (!late) emit('confetti'); return; }
     if (fx === 'freeze') until = Math.min(until, net.now() + 5000);
     this.effects[fx] = until; if (!late) { const n = EFFECTS.find((x) => x[0] === fx); emit('banner', '✨ ' + (n ? n[1] : fx) + (author ? ' — ' + author : ''), 4); play('power', 0.6); }
   },
   // aplica em mim sem passar pelo servidor (efeitos só para o próprio admin)
   selfEffect(fx, secs) { this.applyEffect(fx, net.now() + secs * 1000, '', false); },
-  has(fx) { const u = this.effects[fx]; if (!u) return false; if (net.now() > u) { delete this.effects[fx]; return false; } return true; },
+  effectUntil(fx) {
+    let until=this.effects[fx]||0;
+    const list=sources.get(fx);
+    if(list)for(const id of list)until=Math.max(until,this.effects[id]||0);
+    return until;
+  },
+  has(fx) {return this.effectUntil(fx)>net.now();},
   eventOn(ev) { const e = this.event; if (!e) return false; if (net.now() > e.until) { this.event = null; emit('adminEvent', null); return false; } return !ev || e.ev === ev; },
   // ---------- moderação ----------
   async report(target, reason, details, map, chat) {
