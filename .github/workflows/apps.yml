@@ -2,7 +2,7 @@ name: Apps (APK e EXE)
 on:
   push:
     branches: [main, master, ccr-7296b89f-ryojp0]
-    paths: ['apps/**', '.github/workflows/apps.yml']
+    paths: ['apps/android/**', 'apps/desktop/**']
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,9 +22,9 @@ jobs:
         working-directory: apps/android
         run: |
           gradle assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../../RoleVRGO.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../../RoleVRGO-unsigned.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: RoleVRGO.apk }
+        with: { name: apk, path: RoleVRGO-unsigned.apk }
   windows:
     runs-on: windows-latest
     steps:
@@ -43,13 +43,11 @@ jobs:
   release:
     needs: [android, windows]
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: arq, merge-multiple: true }
-      - name: Publicar na release "apps"
+        with: { name: exe }
+      - name: Atualizar apenas o EXE sem apagar os apps assinados
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
-        run: |
-          ls -la arq
-          gh release delete apps -y --cleanup-tag || true
-          gh release create apps arq/RoleVRGO.apk arq/RoleVRGO.exe --target "$GITHUB_SHA" --title "RoleVRGO — apps (Android e Windows)" --notes "APK para celular (com ou sem VR Box) e EXE para PC. Os dois abrem o jogo do site, então estão sempre atualizados. Baixe em https://akundiscoremake.github.io/RoleVRGO/baixar/"
+        run: gh release upload apps RoleVRGO.exe --clobber

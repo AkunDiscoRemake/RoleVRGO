@@ -3,12 +3,12 @@ android {
   namespace 'io.github.akundiscoremake.rolevrgo'
   compileSdk 34
   defaultConfig {
-    applicationId 'io.github.akundiscoremake.rolevrgo'
+    applicationId 'io.github.akundiscoremake.rolevrgo.mare'
     minSdk 24
     targetSdk 34
-    versionCode 110
-    versionName '1.1.0'
+    versionCode 120
+    versionName '1.2.0'
   }
-  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+  buildTypes { release { minifyEnabled false } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

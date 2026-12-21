@@ -7,8 +7,8 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-feature android:name="android.hardware.camera" android:required="false" />
   <uses-feature android:name="android.hardware.microphone" android:required="false" />
-  <application android:label="RoleVRGO" android:icon="@mipmap/ic_launcher" android:theme="@style/Tela" android:hardwareAccelerated="true" android:usesCleartextTraffic="false">
-    <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode" android:launchMode="singleTask">
+  <application android:label="RoleVRGO Maré" android:icon="@mipmap/ic_launcher" android:theme="@style/Tela" android:hardwareAccelerated="true" android:usesCleartextTraffic="false">
+    <activity android:name="io.github.akundiscoremake.rolevrgo.MainActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode" android:launchMode="singleTask">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

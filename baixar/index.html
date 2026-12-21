@@ -35,17 +35,18 @@ a{color:#bfe6ff}
 <header><img src="../assets/app-icon.png" alt=""><div><h1>Baixar RoleVRGO</h1></div></header>
 <p class="sub">Cansou de digitar o link? Instale o app. Ele abre o jogo do site, então está sempre na versão mais nova. O progresso fica salvo em cada aparelho (veja abaixo).</p>
 <div class="grid">
-  <div class="c" id="and"><h2>📱 Android <span class="tag">seu aparelho</span></h2><p>Celular puro (joystick na tela) ou VR Box / Cardboard.</p><a class="b" href="https://github.com/AkunDiscoRemake/RoleVRGO/releases/download/apps/RoleVRGO.apk">Baixar APK</a></div>
+  <div class="c" id="and"><h2>📱 Android 1.2.0 <span class="tag">seu aparelho</span></h2><p>RoleVRGO Maré para celular e VR Box. Instala ao lado do app anterior, com progresso local separado.</p><a class="b" href="https://github.com/AkunDiscoRemake/RoleVRGO/releases/download/apps/RoleVRGO.apk">Baixar APK</a></div>
+  <div class="c" id="ios"><h2>iPhone e iPad <span class="tag">seu aparelho</span></h2><p>Jogue pelo Safari. O IPA 1.2.0 para iOS 15 ou superior exige assinatura Apple antes da instalação.</p><a class="b" href="../">Jogar agora</a><p><a href="https://github.com/AkunDiscoRemake/RoleVRGO/releases/download/apps/RoleVRGO-unsigned.ipa">Baixar IPA sem assinatura</a></p></div>
   <div class="c" id="win"><h2>🖥 Windows <span class="tag">seu aparelho</span></h2><p>PC com teclado e mouse ou controle. Não precisa instalar: é só abrir.</p><a class="b" href="https://github.com/AkunDiscoRemake/RoleVRGO/releases/download/apps/RoleVRGO.exe">Baixar EXE</a></div>
   <div class="c" id="vr"><h2>🥽 Meta Quest / Oculus <span class="tag">seu aparelho</span></h2><p>No óculos, o melhor ainda é o navegador, que tem o VR de verdade (WebXR).</p><a class="b sec" href="../">Abrir no navegador</a></div>
 </div>
-<details><summary>Como instalar no Android</summary><ol><li>Toque em <b>Baixar APK</b> e abra o arquivo.</li><li>Se pedir, permita <b>instalar apps desta fonte</b> (o app não vem da Play Store).</li><li>Abra o <b>RoleVRGO</b>. Para o VR Box, use o botão 📱 VR Box no lobby e coloque o celular no óculos.</li><li>Ao atualizar o APK, se o Android reclamar, desinstale o antigo antes (o jogo em si já se atualiza sozinho).</li></ol></details>
+<details><summary>Como instalar no Android</summary><ol><li>Toque em <b>Baixar APK</b> e abra o arquivo.</li><li>Se pedir, permita <b>instalar apps desta fonte</b> (o app não vem da Play Store).</li><li>Abra o <b>RoleVRGO</b>. Para o VR Box, use o botão 📱 VR Box no lobby e coloque o celular no óculos.</li><li>Já joga na versão 1.1.0? Mantenha o app antigo para preservar seu progresso local. Ele também abre o jogo atualizado.</li></ol></details>
 <details><summary>Como abrir no Windows</summary><ol><li>Toque em <b>Baixar EXE</b> e abra o <b>RoleVRGO.exe</b>.</li><li>Se aparecer "O Windows protegeu o computador", clique em <b>Mais informações → Executar assim mesmo</b> (o app não tem assinatura paga).</li><li><b>F11</b> liga e desliga a tela cheia.</li></ol></details>
 <details><summary>E o meu progresso?</summary><p>O progresso fica salvo no aparelho, separado para cada navegador e app. Se você jogava no navegador do celular, o app começa um gato novo nesse celular. Os mapas, salas e amigos online são os mesmos para todos.</p></details>
 <footer>Os apps só abrem <a href="../">akundiscoremake.github.io/RoleVRGO</a> e não coletam nada além do que o site já usa. Código em <a href="https://github.com/AkunDiscoRemake/RoleVRGO">GitHub</a>.</footer>
 </main>
 <script>
-var u = navigator.userAgent, id = /OculusBrowser|Quest|Pacific/i.test(u) ? 'vr' : /Android/i.test(u) ? 'and' : /Windows/i.test(u) ? 'win' : '';
+var u = navigator.userAgent, id = /OculusBrowser|Quest|Pacific/i.test(u) ? 'vr' : /iPhone|iPad|iPod/i.test(u) ? 'ios' : /Android/i.test(u) ? 'and' : /Windows/i.test(u) ? 'win' : '';
 if (id) document.getElementById(id).classList.add('voce');
 </script>
 </body>

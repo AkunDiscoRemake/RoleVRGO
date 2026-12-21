@@ -21,7 +21,7 @@ import java.util.List;
 
 /** RoleVRGO: abre o jogo (sempre a versão mais nova do site) em tela cheia, com câmera, microfone e sensores. */
 public class MainActivity extends Activity {
-  private static final String URL = "https://akundiscoremake.github.io/RoleVRGO/";
+  private static final String URL = "https://akundiscoremake.github.io/RoleVRGO/?app=android-120";
   private static final String HOST = "akundiscoremake.github.io";
   private WebView web;
   private PermissionRequest pendente;
