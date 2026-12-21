@@ -89,11 +89,11 @@ function retire(r){
   r.hunter.state='dead';r.hunter.respawn=Infinity;r.hunter.mesh.visible=false;
 }
 function hunt(G,r){
-  const h=r.hunter||(r.hunter=G.spawnEnemy('ghost',36,2,false,1));
-  h.story=true;h.pursuer=true;h.def={...h.def,hp:32,sp:3.15,dmg:5,n:'Faísca'};
+  const h=r.hunter||(r.hunter=G.spawnEnemy('ghost',36,2,false,5));
+  h.story=true;h.pursuer=true;h.def={...h.def,hp:32,sp:3.15,dmg:5,n:'Mini Carmim'};
   Object.assign(h,{hp:32,state:'chase',st:.5,x:36,z:2,y:0,kx:0,kz:0});
   h.mesh.visible=true;r.hunt=12;
-  S.toast('Alarme! Faísca está atrás de você.','#ffad91');
+  S.toast('Alarme! Mini Carmim está atrás de você.','#ffad91');
 }
 export function machineTick(G,r,dt){
   const p=G.player.pos;
@@ -120,7 +120,7 @@ export function machineTick(G,r,dt){
   r.cursor=1-Math.abs((r.sweep%2)-1);
   r.goal=[.35,.66,.49][(active+r.repairs[active])%3];
   r.margin=r.level<4?.17:.135;
-  G.modeLabel=r.delay>.4?(r.hunt>0?'Alarme! Faísca está atrás de você.':'Errou! Aguarde o marcador voltar.'):
+  G.modeLabel=r.delay>.4?(r.hunt>0?'Alarme! Mini Carmim está atrás de você.':'Errou! Aguarde o marcador voltar.'):
     'Máquina '+(active+1)+' · '+r.repairs[active]+'/2 · Clique ou gatilho no verde';
 }
 export function pressMachine(G){

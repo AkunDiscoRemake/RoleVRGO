@@ -1,4 +1,5 @@
 import {aeroCat,aeroPaw} from './aeroCat.js';
+import {storyForm,jenySkins} from './storyForms.js';
 import {welli,welliCat,skatePaw} from './welli.js';
 import {idlePose} from './idle.js';
 import {birthday,anniversary,partyPaw} from './anniversary.js';
@@ -45,7 +46,7 @@ export const PRESETS = [
   { n: '🩺 Doutor Gato', look: { fur: '#d9d9d9', fur2: '#3b3b45', pattern: 4, eyes: '#4aa3e0', hat: 0, acc: 0, age: 0, outfit: 8, laser: 0 } },
   { n: '🧰 Gato Fazendeiro', look: { fur: '#c9793d', fur2: '#f5f1e8', pattern: 3, eyes: '#58c26a', hat: 4, acc: 0, age: 0, outfit: 7, laser: 0 } }
 ];
-export const SPECIAL_SKINS = [welli,birthday,
+export const SPECIAL_SKINS = [...jenySkins,welli,birthday,
   { id: 'astral', n: '✦ Guardião Astral', level: 100, fur: '#a99ee6', fur2: '#ebdfff', eyes: '#77f6ed', cloth: '#30275d', trim: '#a3aefa', glow: '#7df7e4' },
   { id: 'lua-vip', n: '☾ Coroa Lunar', admin: true, fur: '#e9bdde', fur2: '#fff1f9', eyes: '#ffa3d6', cloth: '#832d75', trim: '#ffc280', glow: '#ffa1d6' },
   { id: 'eclipse-vip', n: '◆ Eclipse Real', admin: true, fur: '#292540', fur2: '#7e466d', eyes: '#ff6ca8', cloth: '#231a39', trim: '#985ed6', glow: '#ff7396' }
@@ -238,7 +239,9 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if(special===welli){
+  if(special?.jeny!=null){
+    storyForm(special.jeny,b,extra?.tracked);
+  }else if(special===welli){
     welliCat(b,NECK,extra?.tracked);
   }else if(award?.kind==='aeroCat'){
     aeroCat(b,NECK,extra?.tracked);
@@ -353,7 +356,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
   if(award && award.kind!=='aeroCat' && award.kind!=='fisher' && award.kind!=='crystal' && award.kind!=='natal')adorn(b,award,rgb);
-  if (special && special!==birthday && special!==welli) buildSpecialCostume(b, special, NECK, rgb);
+  if (special && special!==birthday && special!==welli && special.jeny==null) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca
     const SOOT = [40, 34, 30], W = [255, 255, 250];
@@ -592,6 +595,8 @@ export class HandPool {
       if(mesh.count<this.max)mesh.setMatrixAt(mesh.count++,this._m.makeRotationY(yaw).setPosition(x,y,z));
       return;
     }
+    if(skin==='jeny_faisca')color=side?'#45668e':'#c7e8ff';
+    if(skin==='jeny_neblina')color='#815240';
     const pack=rewardFor(skin);
     if(pack?.kind==='natal'){
       if(this.mn>=this.max)return;

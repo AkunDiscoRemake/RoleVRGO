@@ -123,7 +123,7 @@ function wave(G,r){
   const boss=r.boss && r.round===1;
   const count=boss?1:r.level<4?1:2;
   for(let i=0;i<count;i++){
-    const e=G.spawnEnemy(r.kind,center+(count===1?0:i?3:-3),-1,boss,boss?4:(r.level+r.round+i+2)%4);
+    const e=G.spawnEnemy(r.kind,center+(count===1?0:i?3:-3),-1,boss,boss?4:5);
     const hp=boss?5*(90+4*Math.min(42,r.level)):Math.min(75,25+r.level*2);
     e.def={...e.def,hp,dmg:boss?22:6,sp:boss?2.15:1.8};
     e.hp=hp;e.rg=boss?1.45:1;e.story=true;e.state='chase';r.mobs.push(e);
