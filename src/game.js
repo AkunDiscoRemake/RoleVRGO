@@ -1,4 +1,7 @@
 import { receiveStory, sendHit } from './coop.js';
+import {tideNet,tideKill} from './tide.js';
+import {funTick} from './arcade.js';
+import {storyForm} from './storyForms.js';
 import { monster } from './monsters.js';
 import { respawnTrial } from './story.js';
 import { setupFestival,festivalTick } from './festival.js';
@@ -117,7 +120,7 @@ export const G = {
     this.evT = 0;
   },
   loadMap(id, keep) {
-    this.trackBoost = 0;
+    this.choreo=null; this.trackBoost = 0;
     const scene = this.scene; if (id !== 'nuke' || !keep) infect.leave(); if (id !== 'gp' || !keep) gp.leave(); this.modeLabel = ''; if (id !== 'track' && mounts.rented) { mounts.rented = null; emit('meta'); } this._disposeMap();
     const def = id === 'custom' ? this.customDef : id === 'home' ? this.homeDef : MAPS[id], w = new World(scene, def.size); w.surface = def.surface; w.theme = themes[id]; this.sky.theme = w.theme; this.sky.domeT = 0;
     if (id !== 'custom' && maker.playing) maker.close(); S._sbChests = [];
@@ -129,7 +132,7 @@ export const G = {
     E.dummy = (x, z) => E.dummies.push({ x, z }); E.zone = (type, x, z, r) => E.zones.push({ type, x, z, r }); E.lamp = (x, y, z, c) => E.lamps.push({ x, y, z, c: c || 0xffd890 });
     E.sign = (text, x, y, z) => E.signs.push({ text, x, y, z }); E.board = (x, z, yaw) => E.boards.push({ x, z, yaw }); E.spring = (x, z, p) => E.springs.push({ x, z, p }); E.enemies = []; E.enemy = (type, x, z, boss) => E.enemies.push({ type, x, z, boss }); E.schools = []; E.school = (x, y, z, r, n) => E.schools.push({ x, y, z, r, n }); E.bubbleN = 0; E.bubbles = (n) => { E.bubbleN = n; }; E.rainbow = (x, z, r) => { E.rb = { x, z, r }; }; E.trees = []; E.tree = (x, z, model) => E.trees.push({ x, z, model: model || 'nature/tree_default' }); E.falls = []; E.waterfall = (x, y1, z, y0, wd) => E.falls.push({ x, y1, z, y0, wd });
     def.build(w, E, rng(hashStr(id)));
-    if (!def.custom && !def.home && id!=='granny' && id!=='terror') decorate(weather.seasonNow(), id, w, E); // Natal, Halloween, Ano Novo
+    if (!def.custom && !def.home && id!=='granny' && id!=='terror' && id!=='tide') decorate(weather.seasonNow(), id, w, E); // Natal, Halloween, Ano Novo
     w.swim = !!def.swim; matU.uTiles.value = id === 'pool' ? 1 : 0; matU.uGloss.value = id === 'pool' ? 0.6 : id === 'neon' ? 0.85 : id === 'aero' || (def.custom && def.sky[0] === 0x4cc6ff) ? 1 : 0; matU.uCaust.value = def.swim ? 1 : 0;
     this.mapJt = net.online && net.now ? net.now() : Date.now(); /* hora de entrada no mapa: o mais antigo hospeda os Scripts */
     this.world = w; this.E = E; this.def = def; this.mapId = id; this.baseGloss = matU.uGloss.value;
@@ -318,6 +321,7 @@ export const G = {
   _tagColor(id, meta) { if (admin.ids.has(id)) return '#ffd040'; if (meta && meta.party && meta.party === net.partyCode && net.partyCode) return '#8fd0ff'; if (this.friends.some((f) => f.id === id && f.status === 'accepted')) return '#9cf09c'; return '#ffffff'; },
   _peerEvent(e) {
     const r = this.remotes.get(e.f), P = this.player;
+    if(e.t==='tide'){tideNet(this,e);return;}
     if(e.t==='echoSync'||e.t==='echoHit'){receiveStory(this,e);return;}
     if (e.t === 'home') { home.remote(e); return; }
     if (e.t === 'vc') { voice.signal(e); return; }
@@ -365,7 +369,7 @@ export const G = {
   },
   _log(who, text) { this.chatLog.push({ who, text }); if (this.chatLog.length > 30) this.chatLog.shift(); emit('chat'); },
   say(text) { text = String(text).slice(0, 80); if (!text) return; host.chat(text); this._log(S.name, text); net.send('chat', { x: text }); emit('selfSay', text); },
-  emote(id) { const P = this.player; this.myEmote = id; this.emoteT = id === 3 || id === 4 ? 9999 : 3; if (id === 1) P.emoteWave = 2.5; P.emoteId = [2, 5, 6, 8, 10, 11, 12].indexOf(id) >= 0 ? id : 0; P.emoteTime = 0; if (id === 7) meow(1); if (id === 6) this.fx.burst(P.pos.x, P.pos.y + 1.4, P.pos.z, 0xff5080, 8, 1.2, -1); const e = EMOTES.find((x) => x.id === id); if (e) emit('selfSay', e.icon); S.stat('emote'); P.frozen = id === 3 || id === 4; },
+  emote(id) { this.choreo=null; const P = this.player; this.myEmote = id; this.emoteT = id === 3 || id === 4 ? 9999 : 3; if (id === 1) P.emoteWave = 2.5; P.emoteId = [2, 5, 6, 8, 10, 11, 12, 13, 14, 15].indexOf(id) >= 0 ? id : 0; P.emoteTime = 0; if (id === 7) meow(1); if (id === 6) this.fx.burst(P.pos.x, P.pos.y + 1.4, P.pos.z, 0xff5080, 8, 1.2, -1); const e = EMOTES.find((x) => x.id === id); if (e) emit('selfSay', e.icon); S.stat('emote'); P.frozen = id === 3 || id === 4; },
   async refreshFriends() { if (!net.online) return; try { this.friends = await net.rpc('rv_friends'); S.setStat('friends', this.friends.filter((f) => f.status === 'accepted').length); this.remotes.forEach((r) => { r.av.tagColor = this._tagColor(r.id, r.meta); r.av.drawTag(); }); emit('friends'); } catch (e) { /* offline */ } },
   _combo() { this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.6; if (this.combo === 5) { S.stat('combo'); S.toast('🔥 COMBO x5!', '#ff9a40'); play('power', 0.5); } emit('combo', this.combo); },
   // ⚡ easter egg secreto: a cada segundo de jogo há 0,001% de chance de levar um raio na cabeça
@@ -457,7 +461,7 @@ export const G = {
     if (S.hp > 0 && S.hp < S.maxHp() && (this.time - this.lastHurt > (fz ? 5 : 3.5))) { S.hp = Math.min(S.maxHp(), S.hp + (fz ? 3 : 12) * (S.held().regen || 1) * (1 + S.perk('regen') * 0.3) * dt); this._hpT = (this._hpT || 0) + dt; if (this._hpT > 0.5) { this._hpT = 0; emit('hp'); } }
     if (this.emoteT > 0 && (this.emoteT -= dt) <= 0) { this.myEmote = 0; P.frozen = false; P.emoteId = 0; }
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) { this.combo = 0; emit('combo', 0); }
-    this._held(dt); maker.update(this); home.update(this); voice.update(dt, this.camera); infect.update(dt); if (this.def && this.def.tick) this.def.tick(dt, this); if(this.festival)festivalTick(this,dt); this._adminFx(dt); this._pets(dt);
+    funTick(this,dt,perf); this._held(dt); maker.update(this); home.update(this); voice.update(dt, this.camera); infect.update(dt); if (this.def && this.def.tick) this.def.tick(dt, this); if(this.festival)festivalTick(this,dt); this._adminFx(dt); this._pets(dt);
     const tp = P.tp; this.tpBall.visible = this.tpArc.visible = tp.show; if (tp.show) { this.tpBall.position.set(tp.x, tp.y + 0.22 + Math.sin(this.time * 6) * 0.04, tp.z); this.tpBall.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.geometry.setDrawRange(0, tp.n); this.tpArc.geometry.attributes.position.needsUpdate = true; }
     // passos
     if (P.grounded && P.speed > 1 && !P.wasTouching) { this.stepT -= dt * P.speed; if (this.stepT <= 0) { this.stepT = 2.2; if (P.speed > 3 && !P.inWater && perf.particles >= 0.5) this.fx.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, { snow: 0xffffff, sand: 0xe8d098 }[W.surface] || 0xbcae90, 2, 0.8, 3); play(P.inWater ? 'splash' : this.E.aero && P.pos.y > 1.9 && Math.hypot(P.pos.x, P.pos.z) < 44 ? 'glass' : W.surface === 'snow' ? 'step_snow' : W.surface === 'stone' ? 'step_stone' : 'step_grass', 0.22); } }
@@ -549,9 +553,10 @@ export const G = {
   },
   _defeatEnemy(e){
     if(e.state==='dead')return;
+    if(this.tide)tideKill(this,e);
     if(e.pursuer){e.state='dead';e.respawn=Infinity;e.mesh.visible=false;return;}
     const def=e.def,t=this.time;
-    e.state = 'dead'; e.respawn = e.temp ? Infinity : t + (e.boss ? 300 : 40); if (e.boss) { S.stat('boss'); S.addItem(BOSS_DROPS[Math.floor(Math.random() * BOSS_DROPS.length)], 1); play('win', 0.7); } setInst(e.mesh, e.i, 0, -999, 0, 0, 0); const c = def.coins[0] + Math.floor(Math.random() * (def.coins[1] - def.coins[0] + 1)); S.addCoins(c); S.addXp(def.xp); S.stat('kill', e.type); if (Math.random() < def.drop[1]) S.addItem(def.drop[0], 1); S.toast('☠ ' + def.n + ' derrotado: +' + c + ' moedas', '#ffd76a'); play('mine_break', 0.5); this.fx.burst(e.x, e.y + 0.8, e.z, 0xd0d0ff, 26, 4.5);
+    e.state = 'dead'; e.respawn = e.temp ? Infinity : t + (this.tide?(e.boss?90:18):(e.boss ? 300 : 40)); if (e.boss) { S.stat('boss'); S.addItem(BOSS_DROPS[Math.floor(Math.random() * BOSS_DROPS.length)], 1); play('win', 0.7); } setInst(e.mesh, e.i, 0, -999, 0, 0, 0); const c = def.coins[0] + Math.floor(Math.random() * (def.coins[1] - def.coins[0] + 1)); S.addCoins(c); S.addXp(def.xp); S.stat('kill', e.type); if (Math.random() < def.drop[1]) S.addItem(def.drop[0], 1); S.toast('☠ ' + def.n + ' derrotado: +' + c + ' moedas', '#ffd76a'); play('mine_break', 0.5); this.fx.burst(e.x, e.y + 0.8, e.z, 0xd0d0ff, 26, 4.5);
     e.mesh.instanceMatrix.needsUpdate=true;
   },
   _enemies(dt) {
@@ -561,7 +566,7 @@ export const G = {
       if (e.state === 'dead') { if (t > e.respawn) { e.state = 'idle'; e.hp = def.hp; e.x = e.hx; e.z = e.hz; e.y = w.heightAt(e.x, e.z); } else continue; }
       if (d > 60) { if (!e.far) { e.far = true; setInst(e.mesh, e.i, e.x, e.y, e.z, def.s, e.ry); } continue; } e.far = false;
       e.st -= dt; e.t -= dt; let mv = 0, mx = 0, mz = 0, lean = 0, sc = 1;
-      const dy = Math.abs(P.pos.y - e.y), alive = S.hp > 0 && !this.pending;
+      const dy = Math.abs(P.pos.y - e.y), alive = S.hp > 0 && !this.pending && (!this.tide||Math.hypot(px,pz)>=16);
       if (e.state === 'idle') { if (d < 10 && dy < 3.5 && alive) { e.state = 'chase'; e.st = 0.4; this.fx.text(e.x, e.y + 2.2 * e.rg, e.z, (e.boss ? '👑 ' : '') + def.n + '!', e.boss ? '#ffb52e' : '#ff9a8a'); playAt('thud', _v.set(e.x, e.y, e.z), this.camera, 0.6); }
         else { if (e.t <= 0) { e.t = 2.5 + Math.random() * 4; const a = Math.random() * 6.28, r = Math.random() * 5; e.tx = e.hx + Math.cos(a) * r; e.tz = e.hz + Math.sin(a) * r; } const ex = e.tx - e.x, ez = e.tz - e.z, ed = Math.hypot(ex, ez); if (ed > 0.3) { mv = 0.8; mx = ex / ed; mz = ez / ed; } } }
       else if (e.state === 'chase') { if (!alive || Math.hypot(e.x - e.hx, e.z - e.hz) > 26 || d > 22) e.state = 'home'; else if (d > 1.3 * e.rg) { mv = def.sp; mx = dx / d; mz = dz / d; lean = 0.18; } else if (e.st <= 0 && dy < 1.6) { e.state = 'windup'; e.st = 0.55; } else { mx = dx / d; mz = dz / d; } }
@@ -698,10 +703,10 @@ export const G = {
     if (label !== this.adminLabel) { this.adminLabel = label; emit('hp'); }
     this._drops(dt); this._treasure(dt);
   },
-  spawnEnemy(type, x, z, boss) {
+  spawnEnemy(type, x, z, boss, form=null) {
     const base = ENEMIES[type]; if (!base || !this.world) return null; const w = this.world; x = clamp(x, -w.half + 4, w.half - 4); z = clamp(z, -w.half + 4, w.half - 4);
     const def = boss ? Object.assign({}, base, { n: BOSS_NAMES[type], s: base.s * 1.9, hp: base.hp * 6, dmg: Math.round(base.dmg * 1.6), sp: base.sp * 0.9, xp: base.xp * 8, coins: [base.coins[0] * 8, base.coins[1] * 8] }) : base;
-    const mesh = new THREE.InstancedMesh(monster(type,boss), instMat, 1); mesh.frustumCulled = false; mesh.castShadow = true; const tc = base.tint || [1, 1, 1]; mesh.setColorAt(0, _col.setRGB(tc[0], tc[1], tc[2])); this.scene.add(mesh); this.objs.push(mesh);
+    const mesh = new THREE.InstancedMesh(form===null?monster(type,boss):storyForm(form), instMat, 1); mesh.frustumCulled = false; mesh.castShadow = true; const tc = form!==null?[1,1,1]:base.tint || [1, 1, 1]; mesh.setColorAt(0, _col.setRGB(tc[0], tc[1], tc[2])); this.scene.add(mesh); this.objs.push(mesh);
     const e = { type, x, z, boss, def, tc, rg: boss ? 1.8 : 1, mesh, i: 0, hx: x, hz: z, y: w.heightAt(x, z), hp: def.hp, state: 'idle', st: 0, t: 0, ry: Math.random() * 6.28, ph: 0, tx: x, tz: z, flash: 0, kx: 0, kz: 0, temp: true };
     setInst(mesh, 0, e.x, e.y, e.z, def.s, e.ry); this.enemies.push(e); return e;
   },

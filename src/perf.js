@@ -8,14 +8,15 @@ const LEVELS = [
   { scale: 0.9, drawDist: 82, detail: true, detailDist: 28, particles: 1, shadows: 1, animDist: 28, netHz: 10, tagDist: 22 },
   { scale: 1.0, drawDist: 120, detail: true, detailDist: 45, particles: 1, shadows: 2, animDist: 45, netHz: 12, tagDist: 30 }
 ];
-const PROFILES = { performance: { max: 1, fb: 0.75, name: 'Performance' }, balanced: { max: 2, fb: 0.9, name: 'Balanced' }, quality: { max: 3, fb: 1.0, name: 'Quality' } };
+const potato={...LEVELS[0],scale:.48,drawDist:36,particles:.12,animDist:8};
+const PROFILES = { potato:{max:0,fb:.6,name:'🥔 Modo Batata'}, performance: { max: 1, fb: 0.75, name: 'Performance' }, balanced: { max: 2, fb: 0.9, name: 'Balanced' }, quality: { max: 3, fb: 1.0, name: 'Quality' } };
 export const perf = Object.assign({
   profile: 'balanced', level: 2, auto: true, fps: 60, ms: 16.7, target: 60, load: 0, heapMB: 0, drops: 0,
   _acc: 0, _n: 0, _worst: 0, _t: 0, _good: 0, _need: 10, _cool: 0, _apply: null, status: 'estável',
   profiles: PROFILES,
-  setProfile(p) { if (!PROFILES[p]) return; this.profile = p; this.level = Math.min(this.level, PROFILES[p].max); if (p === 'quality') this.level = PROFILES[p].max; this._need = 10; this.apply(); },
+  setProfile(p) { if (!PROFILES[p]) return; const wasPotato=this.profile==='potato'; this.profile = p; this.level = wasPotato?PROFILES[p].max:Math.min(this.level, PROFILES[p].max); if (p === 'quality') this.level = PROFILES[p].max; this._need = 10; this.apply(); },
   fbScale() { return PROFILES[this.profile].fb; },
-  apply() { Object.assign(this, LEVELS[this.level]); if (this._apply) this._apply(this); },
+  apply() { Object.assign(this, this.profile==='potato'?potato:LEVELS[this.level]); if (this._apply) this._apply(this); },
   onApply(fn) { this._apply = fn; },
   // chamado a cada quadro com dt em segundos
   tick(dt) {

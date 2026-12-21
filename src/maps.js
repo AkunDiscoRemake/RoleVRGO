@@ -136,6 +136,7 @@ export const MAPS = {
       E.portal('echoes', 6, 5);
       E.portal('granny', -6, 5);
       E.portal('terror', -6, -5);
+      E.portal('tide', 6, -5);
       E.lamp(-1.9, 2.3, -15.5, 0x83edcf);
       E.lamp(1.9, 2.3, -15.5, 0x83edcf);
       // casas

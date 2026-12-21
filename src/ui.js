@@ -1,3 +1,5 @@
+import {tideCast,tideMenu} from './tide.js';
+import {arcade,arcadeTick,danceMenu} from './arcade.js';
 import {central} from './adminHub.js';
 import {natal,buyNatal,missing,price as natalPrice} from './natal.js';
 import {crystalSkins,buyCrystal,crystalPrice} from './crystal.js';
@@ -86,6 +88,10 @@ export const ui = {
     on('makerText', (o) => this.keyboard(o.k === 'npc' ? 'NPC — escreva "Nome: fala"' : 'Texto da placa', '', 60, (t) => { if (o.k === 'npc') { const i = t.indexOf(':'); o.d = { name: (i > 0 ? t.slice(0, i) : 'Gato').trim().slice(0, 16), text: (i > 0 ? t.slice(i + 1) : t).trim() }; } else o.d = { text: t }; maker.commit(o); }, 'close'));
     addEventListener('keydown', (e) => {
       if (e.target && e.target.tagName === 'INPUT') return;
+      if(G.tide&&!this.open&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+        const i=['KeyI','KeyO','KeyK','KeyL'].indexOf(e.code);
+        if(i>=0){tideCast(G,i);return;}
+      }
       if (this.open && this.page === 'kb') { if (e.key === 'Enter') this._kbDone(); else if (e.key === 'Backspace') { this.kb.text = this.kb.text.slice(0, -1); this.dirty = true; } else if (e.key === 'Escape') this._kbBack(); else if (e.key.length === 1 && this.kb.text.length < this.kb.max) { this.kb.text += e.key; this.dirty = true; } e.preventDefault(); }
       else if (e.code === 'Enter' && !this.open) { this.keyboard('Mensagem para a sala', '', 60, (t) => { G.say(t); }, 'close'); }
       else if (e.code === 'Escape' && this.open) this.hide();
@@ -101,7 +107,9 @@ export const ui = {
   qrow(i, title, sub, cb, o) { o = o || {}; const y = 64 + i * 58, x = 214, w = 340; this.btn(x + 10, y, w - 20, 52, sub ? '' : title, cb, o); if (sub) { this.text(x + 24, y + 17, title, { fs: 19, c: o.off ? '#8a88a0' : '#fff', max: w - 50 }); this.text(x + 24, y + 38, sub, { fs: 14, b: false, c: o.off ? '#8a88a0' : '#dfe6ff', max: w - 50 }); } },
   qhead(title, root) { this.text(384, 34, title, { a: 'center', fs: 22, c: '#ffd76a' }); if (!root) this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_root'; this.scroll = 0; this.msg = ''; }, { bg: '#33355a' }); this.btn(474, 14, 70, 38, '✕', () => this.hide(), { bg: '#b04050' }); },
   qpager(n, per) { const pages = Math.max(1, Math.ceil(n / per)); this.scroll = clamp(this.scroll, 0, pages - 1); if (pages > 1) { this.btn(224, 462, 90, 40, '▲', () => { this.scroll--; }, { off: this.scroll <= 0, bg: '#33355a' }); this.text(384, 482, (this.scroll + 1) + '/' + pages, { a: 'center' }); this.btn(454, 462, 90, 40, '▼', () => { this.scroll++; }, { off: this.scroll >= pages - 1, bg: '#33355a' }); } return this.scroll * per; },
+  p_q_tide(){tideMenu(this,G);},
   p_q_root() {
+    if(G.tide)this.btn(224,12,83,37,'⚔ Maré',()=>{this.page='q_tide';},{fs:16,bg:'#207872'});
     this.qhead('Menu rápido', true); const h = S.held(), P = this.player, pet = PETS.find((x) => x.id === S.d.pet) || PETS[0], R = (i, label, cb, o) => this.btn(224, 56 + i * 30, 320, 27, label, cb, Object.assign({ bg: '#604abd', fs: 14 }, o || {}));
     [['💬 Chat', 'q_chat'], ['🎙 Voz: ' + (voice.mic ? 'microfone ligado' : voice.on ? 'só ouvindo' : 'desligada'), 'q_voice'], [S.d.angel && S.d.angel.got ? '😇 Avatar e Gato-Anjo' : '🐱 Avatar', S.d.angel && S.d.angel.got ? 'q_angel' : 'q_avatar'], ['🏠 Casa' + (home.mine() && home.editing ? ' (decorando)' : ''), 'q_home'], ['🗡 Itens na pata: ' + h.n, 'q_items'], ['🐾 Bichinho e montaria' + (mounts.cur() ? ': 🐎 ' + mounts.cur().n : ''), 'q_pets'], ['🔨 Fabricar itens', 'q_craft'], [infect.active ? '☢ Infecção: trocar modo' : gp.active ? '🏁 Corrida: modos' : '📦 Colocar objetos', infect.active ? 'q_nuke' : gp.active ? 'q_gp' : 'q_spawn'], ['😺 Emotes', 'q_emotes'], ['🗺 Viajar', 'q_travel'], ['💼 Trabalho: ' + jobs.cur().i + ' ' + (S.d.job ? jobs.cur().n : 'escolher') + ' · 🍖 comida', 'q_job']].forEach((r, i) => R(i, r[0], () => { this.page = r[1]; this.scroll = 0; }));
     R(11, '📷 Câmera: ' + ['1ª pessoa', '2ª pessoa (de frente)', '3ª pessoa (por trás)'][P.viewMode - 1], () => P.cycleView(), { bg: '#33355a' });
@@ -230,7 +238,7 @@ export const ui = {
     const offset=this.qpager(list.length,5);
     list.slice(offset,offset+5).forEach((skin, index) => {
       const available = skin.ach || canWearSkin(skin, S.d.level, admin.is);
-      this.qrow(index + 1, skin.n, skin.free ? 'Aniversário do RoleVRGO · Grátis' : skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
+      this.qrow(index + 1, skin.n, skin.free ? (skin.id==='wellidev'?'WelliDev · Grátis':'Aniversário do RoleVRGO · Grátis') : skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
     });
     this.btn(224,414,154,43,'◆ Crystal',()=>{this.page='q_crystal';this.scroll=0;},{bg:'#8342cd',fs:17});
     this.btn(386,414,158,43,'🎄 Pack Natal',()=>{this.page='q_natal';this.scroll=0;this.altNatal=false;},{bg:'#197054',fs:17});
@@ -324,11 +332,14 @@ export const ui = {
     this.btn(224, 414, 156, 42, PROPS[6].n, () => G.spawnProp(PROPS[6].id), { bg: '#604abd', fs: 16 }); this.btn(388, 414, 156, 42, '🧹 Limpar (' + mine + '/8)', () => G.clearProps(), { bg: '#8a4a4a', fs: 16, off: !mine });
     this.text(384, 480, 'Todos na sala veem seus objetos.', { a: 'center', fs: 13, c: '#c7bee7', b: false });
   },
-  p_q_emotes() { this.qhead('😺 Emotes'); EMOTES.forEach((e, i) => this.btn(224 + (i % 2) * 162, 64 + Math.floor(i / 2) * 58, 156, 52, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { bg: '#604abd', fs: 18 })); },
+  p_q_dance(){danceMenu(this,G,EMOTES,perf.profile==='potato');},
+  p_q_arcade(){arcade(this,G);},
+  openArcade(){this.page='q_arcade';this.arcade=null;this.msg='';this.dirty=true;},
+  p_q_emotes() { this.btn(386,414,156,45,'🎮 Fliperama',()=>this.openArcade(),{bg:'#27786e',fs:17}); this.qhead('😺 Emotes'); this.btn(224,464,318,38,'🎶 Dança e rastros',()=>{this.page='q_dance';},{fs:16}); EMOTES.forEach((e, i) => this.btn(224 + (i % 2) * 162, 64 + Math.floor(i / 2) * 50, 156, 45, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { bg: '#604abd', fs: 18 })); },
   goHome() { if (home.goMine(G)) this.hide(); },
   p_q_travel() {
     this.qhead('🗺 Viajar');
-    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || S.d.maps.indexOf(id) >= 0);
+    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || id === 'tide' || S.d.maps.indexOf(id) >= 0);
     const ids = ['home', 'granny', ...maps.filter(id=>id!=='granny')], off = this.qpager(ids.length, 6);
     ids.slice(off, off + 6).forEach((id, i) => {
       if (id === 'home') this.qrow(i, '🏠 Ir para minha casa', home.mine() ? 'Você está aqui' : 'Toque para viajar', () => this.goHome(), { off: home.mine(), bg: '#3a9a5a' });
@@ -442,11 +453,12 @@ export const ui = {
     if(machine||this.machineLast!==machine){this.hudDirty=true;this.hudT=Math.min(this.hudT,.033);this.machineLast=machine;}
     this.hudT -= dt; if (this.hudDirty && this.hudT <= 0) { this.hudDirty = false; this.hudT = machine ? .033 : .2; this.drawHud(); }
     this.cross.visible = this.player.desktop;
-    const modeLabel = !(G.festival?.id>=0) && G.mapId!=='echoes' && G.mapId!=='terror' && G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
+    const modeLabel = !(G.festival?.id>=0) && G.mapId!=='echoes' && G.mapId!=='terror' && !G.tide && G.eventChallenge && !G.eventChallenge.done ? G.eventChallenge.status : G.modeLabel;
     if (modeLabel !== this._ml) { this._ml = modeLabel; this.hudDirty = true; }
     if (this.chatT > 0) { this.chatT -= dt; this.chatPlane.material.opacity = Math.min(1, this.chatT); this.chatPlane.visible = this.chatT > 0 && !(this.open && this.page === 'kb'); }
     if (this.bannerT > 0) { this.bannerT -= dt; this.banner.material.opacity = Math.min(1, this.bannerT * 2); this.banner.scale.setScalar(1 + Math.max(0, this.bannerT - (this.bannerT > 0 ? 0 : 0)) * 0); if (this.bannerT <= 0) this.banner.visible = false; }
     if (!this.open) return;
+    if(this.page==='q_arcade')arcadeTick(this);
     if (this.page === 'config' || this.page === 'map' || this.page === 'events') { this.cfgT = (this.cfgT || 0) - dt; if (this.cfgT <= 0) { this.cfgT = 1; this.dirty = true; } }
     if (this.dirty) { this.dirty = false; this.draw(); }
     const p = this.pointer(); let hov = null;
@@ -531,8 +543,8 @@ export const ui = {
     this.btn(38,420,210,54,'Voltar ao mapa',()=>{this.page='map';});
   },
   p_map() {
-    const ev = currentEvent(net.now()), shown = ev.active ? ev : eventInBlock(ev.block + 1); this.text(20, 80, 'Viagem rápida (mapas já visitados)', { c: '#bfe6ff' });
-    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%9)*81,y=97+Math.floor(i/9)*55;
+    const ev = currentEvent(net.now()), shown = ev.active ? ev : eventInBlock(ev.block + 1); this.text(20,80,'Viagem rápida',{c:'#bfe6ff'}); this.btn(196,61,180,32,G.tide?'⚔ Safe / Hunting':'⚔ Maré',()=>{if(G.tide)this.page='q_tide';else{this.hide();G.travel('tide');}},{fs:16,bg:'#24716f'});
+    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || id === 'tide' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%9)*81,y=97+Math.floor(i/9)*55;
       this.btn(x,y,77,51,'', () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#604abd' });
       const ctx=this.g, hue=(themes[id]||themes.village)[2];
       ctx.fillStyle='#'+hue.toString(16).padStart(6,'0');
@@ -653,13 +665,13 @@ export const ui = {
   },
   _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal,S.d.natal); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
   p_emotes() {
-    this.text(20, 80, 'Emotes e gestos — os outros jogadores veem a animação', { c: '#bfe6ff', fs: 18 });
-    EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 74, 220, 64, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#604abd' }));
+    this.text(20,80,'Emotes e gestos',{c:'#bfe6ff',fs:18});this.btn(251,58,219,38,'🎶 Dança e rastros',()=>{this.page='q_dance';},{fs:16});this.btn(480,58,245,38,'🎮 Fliperama',()=>this.openArcade(),{bg:'#27786e',fs:18});
+    EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 58, 220, 52, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#604abd' }));
     this.text(20, 410, 'Carinho: passe a pata devagar na cabeça de outro gato (fora da zona de luta).', { fs: 16, b: false }); this.text(20, 436, 'Sentado/dormindo: aperte o gatilho para levantar.', { fs: 16, b: false });
   },
   p_config() {
     this.text(20, 80, 'Desempenho (Thermal Controller)', { c: '#ffd76a' });
-    ['performance', 'balanced', 'quality'].forEach((p, i) => this.btn(20 + i * 170, 98, 162, 44, perf.profiles[p].name, () => { perf.setProfile(p); store.set('profile', p); }, { sel: perf.profile === p, bg: '#33355a' }));
+    ['potato', 'performance', 'balanced', 'quality'].forEach((p, i) => this.btn(20 + i * 170, 98, 162, 44, perf.profiles[p].name, () => { perf.setProfile(p); store.set('profile', p); }, { sel: perf.profile === p, bg: '#33355a' }));
     this.btn(20, 148, 380, 40, '➕ Marcador + na câmera: ' + marker.status(), () => { marker.toggle(this.player, G.renderer).then((m) => { if (m) this.msg = m; }); }, { bg: marker.on ? '#3a9a5a' : '#33355a', fs: 15, off: !marker.supported() });
     this.btn(408, 148, 160, 40, 'Tamanho: ' + Math.round(marker.size * 100) + ' cm', () => marker.cycleSize(), { bg: '#33355a', fs: 15 });
     this.btn(576, 148, 172, 40, '↺ Calibrar +', () => marker.calibrate(), { bg: '#33355a', fs: 15, off: !marker.on });

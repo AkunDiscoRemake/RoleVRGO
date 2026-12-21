@@ -89,7 +89,7 @@ function retire(r){
   r.hunter.state='dead';r.hunter.respawn=Infinity;r.hunter.mesh.visible=false;
 }
 function hunt(G,r){
-  const h=r.hunter||(r.hunter=G.spawnEnemy('ghost',36,2,false));
+  const h=r.hunter||(r.hunter=G.spawnEnemy('ghost',36,2,false,1));
   h.story=true;h.pursuer=true;h.def={...h.def,hp:32,sp:3.15,dmg:5,n:'Faísca'};
   Object.assign(h,{hp:32,state:'chase',st:.5,x:36,z:2,y:0,kx:0,kz:0});
   h.mesh.visible=true;r.hunt=12;

@@ -1,4 +1,6 @@
 import {aeroCat,aeroPaw} from './aeroCat.js';
+import {welli,welliCat,skatePaw} from './welli.js';
+import {idlePose} from './idle.js';
 import {birthday,anniversary,partyPaw} from './anniversary.js';
 import {dressNatal,mitten} from './natal.js';
 import {crystal,crystalClaws} from './crystal.js';
@@ -43,7 +45,7 @@ export const PRESETS = [
   { n: '🩺 Doutor Gato', look: { fur: '#d9d9d9', fur2: '#3b3b45', pattern: 4, eyes: '#4aa3e0', hat: 0, acc: 0, age: 0, outfit: 8, laser: 0 } },
   { n: '🧰 Gato Fazendeiro', look: { fur: '#c9793d', fur2: '#f5f1e8', pattern: 3, eyes: '#58c26a', hat: 4, acc: 0, age: 0, outfit: 7, laser: 0 } }
 ];
-export const SPECIAL_SKINS = [birthday,
+export const SPECIAL_SKINS = [welli,birthday,
   { id: 'astral', n: '✦ Guardião Astral', level: 100, fur: '#a99ee6', fur2: '#ebdfff', eyes: '#77f6ed', cloth: '#30275d', trim: '#a3aefa', glow: '#7df7e4' },
   { id: 'lua-vip', n: '☾ Coroa Lunar', admin: true, fur: '#e9bdde', fur2: '#fff1f9', eyes: '#ffa3d6', cloth: '#832d75', trim: '#ffc280', glow: '#ffa1d6' },
   { id: 'eclipse-vip', n: '◆ Eclipse Real', admin: true, fur: '#292540', fur2: '#7e466d', eyes: '#ff6ca8', cloth: '#231a39', trim: '#985ed6', glow: '#ff7396' }
@@ -60,7 +62,8 @@ export function allowedSkin(id, level, isAdmin, achievements, hasCrystal=false, 
 export const EMOTES = [
   { id: 1, name: 'Acenar', icon: '👋' }, { id: 2, name: 'Dançar', icon: '💃' }, { id: 3, name: 'Sentar', icon: '🪑' }, { id: 4, name: 'Dormir', icon: '💤' },
   { id: 5, name: 'Rir', icon: '😹' }, { id: 6, name: 'Coração', icon: '❤' }, { id: 7, name: 'Miar', icon: '🐱' }, { id: 8, name: 'Comemorar', icon: '🎉' }, { id: 9, name: 'Bravo', icon: '😾' },
-  { id: 10, name: 'Girar', icon: '🌀' }, { id: 11, name: 'Reverência', icon: '🙇' }, { id: 12, name: 'Robô', icon: '🤖' }
+  { id: 10, name: 'Girar', icon: '🌀' }, { id: 11, name: 'Reverência', icon: '🙇' }, { id: 12, name: 'Robô', icon: '🤖' },
+  {id:13,name:'Ollie',icon:'🛹'}, {id:14,name:'Passinho',icon:'🎵'}, {id:15,name:'Avião',icon:'✈'}
 ];
 export function defaultLook(seed) {
   const r = seed == null ? Math.random() : seed;
@@ -235,7 +238,9 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if(award?.kind==='aeroCat'){
+  if(special===welli){
+    welliCat(b,NECK,extra?.tracked);
+  }else if(award?.kind==='aeroCat'){
     aeroCat(b,NECK,extra?.tracked);
   }else if(special===birthday){
     anniversary(b,NECK,extra?.tracked);
@@ -348,7 +353,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
   if(award && award.kind!=='aeroCat' && award.kind!=='fisher' && award.kind!=='crystal' && award.kind!=='natal')adorn(b,award,rgb);
-  if (special && special!==birthday) buildSpecialCostume(b, special, NECK, rgb);
+  if (special && special!==birthday && special!==welli) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca
     const SOOT = [40, 34, 30], W = [255, 255, 250];
@@ -510,26 +515,26 @@ function outfit(b, o) {
 
 function makeCatMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const u = { uLegs: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uTail: { value: 0 }, uInfect: { value: 0 }, uTime: { value: 0 }, uBurnt: { value: 0 } };
+  const u = { idleHead:{value:new THREE.Matrix3()},idleTail:{value:new THREE.Matrix3()},uLegs: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uTail: { value: 0 }, uInfect: { value: 0 }, uTime: { value: 0 }, uBurnt: { value: 0 } };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uLegs = u.uLegs; sh.uniforms.uHead = u.uHead; sh.uniforms.uTail = u.uTail; sh.uniforms.uInfect = u.uInfect; sh.uniforms.uTime = u.uTime; sh.uniforms.uBurnt = u.uBurnt;
+    sh.uniforms.idleHead=u.idleHead;sh.uniforms.idleTail=u.idleTail;sh.uniforms.uLegs = u.uLegs; sh.uniforms.uHead = u.uHead; sh.uniforms.uTail = u.uTail; sh.uniforms.uInfect = u.uInfect; sh.uniforms.uTime = u.uTime; sh.uniforms.uBurnt = u.uBurnt;
     const rotate = [
       'vec3 catRotate(vec3 v) {',
       '  if (aPart.x < 0.5) return v;',
       '  if (aPart.x < 1.5 || aPart.x > 4.5) {',
-      '    float c = cos(uHead.y), s = sin(uHead.y); v = vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);',
+      '    v=idleHead*v; float c = cos(uHead.y), s = sin(uHead.y); v = vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);',
       '    c = cos(uHead.x); s = sin(uHead.x); return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);',
       '  }',
       '  if (aPart.x < 3.5) {',
       '    float a = aPart.x < 2.5 ? uLegs.x : uLegs.y; float c = cos(a), s = sin(a);',
       '    return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);',
       '  }',
-      '  float a = uTail * aPart.y; float c = cos(a), s = sin(a);',
+      '  v=mix(v,idleTail*v,aPart.y); float a = uTail * aPart.y; float c = cos(a), s = sin(a);',
       '  return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);',
       '}'
     ].join('\n');
-    sh.vertexShader = 'attribute vec2 aPart;\nattribute float aBlend;\nvarying float vGlow;\nvarying float vMelt;\nuniform float uInfect;\nuniform float uTime;\nattribute vec3 aPivot;\nuniform vec2 uLegs;\nuniform vec2 uHead;\nuniform float uTail;\n' + rotate + '\n' + sh.vertexShader.replace(
+    sh.vertexShader = 'attribute vec2 aPart;\nattribute float aBlend;\nvarying float vGlow;\nvarying float vMelt;\nuniform float uInfect;\nuniform float uTime;\nattribute vec3 aPivot;\nuniform vec2 uLegs;\nuniform vec2 uHead;\nuniform float uTail; uniform mat3 idleHead; uniform mat3 idleTail;\n' + rotate + '\n' + sh.vertexShader.replace(
       '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = mix(objectNormal, catRotate(objectNormal), aBlend);'
     ).replace('#include <begin_vertex>', [
       '#include <begin_vertex>',
@@ -572,8 +577,8 @@ export class HandPool {
     this.mittens.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.mittens.count=this.mn=0;
     scene.add(this.mittens);
-    this.partyPaws=[false,true,false,true].map((side,i)=>{
-      const mesh=new THREE.InstancedMesh(i<2?partyPaw(side):aeroPaw(side),new THREE.MeshLambertMaterial({vertexColors:true}),max);
+    this.partyPaws=[false,true,false,true,false,true].map((side,i)=>{
+      const mesh=new THREE.InstancedMesh(i<2?partyPaw(side):i<4?aeroPaw(side):skatePaw(side),new THREE.MeshLambertMaterial({vertexColors:true}),max);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);return mesh;
     });
@@ -582,8 +587,8 @@ export class HandPool {
   begin() { this.n = 0; this.sn = 0; this.cn = 0; this.mn = 0; for(const mesh of this.partyPaws)mesh.count=0; }
   hand(x, y, z, r, color, skin, yaw=0, side=0) {
     if (this.n >= this.max) return;
-    if(skin===birthday.id||skin==='award_aero30'){
-      const mesh=this.partyPaws[(skin===birthday.id?0:2)+(side?0:1)];
+    if(skin===welli.id||skin===birthday.id||skin==='award_aero30'){
+      const mesh=this.partyPaws[(skin===welli.id?4:skin===birthday.id?0:2)+(side?0:1)];
       if(mesh.count<this.max)mesh.setMatrixAt(mesh.count++,this._m.makeRotationY(yaw).setPosition(x,y,z));
       return;
     }
@@ -705,6 +710,10 @@ export class CatAvatar {
       tilt = -(0.05 + run * 0.24); hp += 0.04 + run * 0.14 + Math.cos(w * 2) * 0.03; tail = Math.sin(w) * 0.7; sy = Math.cos(w * 2) * 0.02;
     }
     const e = this.emote, et = this.emoteT, k = Math.min(1, et * 4);
+    const resting=!e&&!moving&&this.grounded&&!this.blocking;
+    this.restMix=THREE.MathUtils.damp(this.restMix||0,resting?1:0,14,dt);
+    idlePose(u,t,this.restMix<.001?0:this.restMix);
+    if(resting){hy=this.headYaw;tail=0;}
     if (e === 1) { sway = -0.1 * k; hy += 0.25 * k; hp -= 0.1 * k; }
     else if (e === 2) { const b = et * 7.5; sway = Math.sin(b) * 0.26; tw = Math.sin(b * 0.5) * 0.5; bob = Math.abs(Math.sin(b)) * 0.11; lL = Math.max(0, Math.sin(b)) * -0.8; lR = Math.max(0, -Math.sin(b)) * -0.8; tail = Math.sin(b * 1.5); hy += Math.sin(b * 0.5) * 0.5; sy = Math.sin(b * 2) * 0.05; }
     else if (e === 3) { yoff = -0.2 * k; lL = lR = -1.35 * k; tail = Math.sin(t * 1.2) * 0.4; tilt = 0.05; }
@@ -716,6 +725,9 @@ export class CatAvatar {
     else if (e === 9) { hp = 0.22; tilt = -0.1; tail = Math.sin(et * 20) * 0.9; sway = Math.sin(et * 30) * 0.03; const st = Math.sin(et * 9); lL = st > 0.6 ? -0.7 : 0; bob = st > 0.6 ? 0.03 : 0; }
     else if (e === 10) { tw = et * 9; bob = Math.abs(Math.sin(et * 9)) * 0.08; sy = 0.05; tail = 1.1; }
     else if (e === 11) { const b = Math.sin(Math.min(1, et / 1.6) * Math.PI); tilt = -0.95 * b; hp = 0.3 * b; lL = lR = 0.12 * b; }
+    else if(e===13){const a=Math.max(0,Math.sin(et*5));bob=a*.39;tw=a*.72;lL=-a;lR=.38*a;tilt=.21*a;tail=-a;}
+    else if(e===14){const a=Math.sin(et*9);bob=.08*Math.abs(a);lL=a*.69;lR=-lL;sway=a*.22;hy+=a*.38;tw=-a*.32;}
+    else if(e===15){tilt=-.44;hp+=.35;sway=.32*Math.sin(et*4);bob=.14+.065*Math.sin(et*6);lL=.34;lR=.58;}
     else if (e === 12) { const q = (v) => Math.round(v * 2) / 2, b = et * 5; sway = q(Math.sin(b)) * 0.2; tw = q(Math.sin(b * 0.5)) * 0.6; hy += q(Math.sin(b * 0.7)) * 0.7; lL = q(Math.sin(b)) * 0.5; lR = -lL; bob = Math.abs(q(Math.sin(b * 2))) * 0.04; tail = q(Math.sin(b)) * 0.8; }
     if (this.look.inf) { tilt += 0.16; hp += 0.1; const tw2 = Math.sin(t * 23) * Math.sin(t * 3.1); if (tw2 > 0.8) { hy += Math.sin(t * 61) * 0.6; hp -= 0.3; } sway += Math.sin(t * 17) * 0.03; } // infectado: curvado e com espasmos
     if (this.blocking) { tilt = 0.14; hp += 0.12; yoff -= 0.05; lL = 0.25; lR = -0.25; }
@@ -746,6 +758,7 @@ export class CatAvatar {
     else if (e === 9) { u1 = u2 = 0.62; f1 = f2 = 0.3; sd = 0.26 + Math.sin(et * 30) * 0.02; }
     else if (e === 10) { u1 = u2 = 0.9; sd = 0.55; }
     else if (e === 11) { u1 = u2 = 0.5; f1 = f2 = 0.45; sd = 0.12; }
+    else if(e>=13&&e<=15){const a=Math.sin(et*9);sd=e===15?.55:.4;u1=.94+a*.18;u2=.94-a*.18;}
     else if (e === 12) { const q = Math.round(Math.sin(et * 5) * 2) / 2; u1 = 0.8 + q * 0.3; u2 = 0.8 - q * 0.3; f1 = f2 = 0.3; }
     if (this.blocking) { u1 = u2 = 0.95; f1 = f2 = 0.36; sd = 0.11; }
     const y = p.y + (this.pose ? this.pose.bob + this.pose.yoff : 0);
