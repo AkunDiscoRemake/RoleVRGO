@@ -1,0 +1,33 @@
+name: iOS IPA
+on:
+  push:
+    branches: [ccr-7296b89f-ryojp0]
+    paths: ['apps/ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile for iPhone and iPad
+        run: |
+          set -eu
+          app=Payload/RoleVRGO.app
+          mkdir -p "$app"
+          xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios15.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" apps/ios/App.swift -o "$app/RoleVRGO"
+          for s in 120 152 167 180; do sips -z "$s" "$s" assets/app-icon.png --out "$app/Icon$s.png"; done
+          python3 - <<'PY'
+          import plistlib
+          with open('Payload/RoleVRGO.app/Info.plist','wb') as f:
+              plistlib.dump(dict(CFBundleExecutable='RoleVRGO', CFBundleIdentifier='io.github.akundiscoremake.rolevrgo', CFBundleName='RoleVRGO', CFBundleDisplayName='RoleVRGO', CFBundlePackageType='APPL', CFBundleInfoDictionaryVersion='6.0', CFBundleShortVersionString='1.2.0', CFBundleVersion='120', MinimumOSVersion='15.0', UIDeviceFamily=[1,2], CFBundleSupportedPlatforms=['iPhoneOS'], CFBundleIconFiles=['Icon120.png','Icon152.png','Icon167.png','Icon180.png'], UILaunchScreen={}, UIRequiresFullScreen=True, UISupportedInterfaceOrientations=['UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'], NSMicrophoneUsageDescription='Converse no chat de voz.', NSCameraUsageDescription='Use a câmera com os marcadores do jogo.', NSMotionUsageDescription='Mova a cabeça para olhar ao redor no VR Box.'),f)
+          PY
+          plutil -lint "$app/Info.plist"
+          file "$app/RoleVRGO" | grep arm64
+          zip -qr RoleVRGO-unsigned.ipa Payload
+          unzip -t RoleVRGO-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned
+          path: RoleVRGO-unsigned.ipa
