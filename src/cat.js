@@ -46,7 +46,7 @@ export const PRESETS = [
   { n: '🩺 Doutor Gato', look: { fur: '#d9d9d9', fur2: '#3b3b45', pattern: 4, eyes: '#4aa3e0', hat: 0, acc: 0, age: 0, outfit: 8, laser: 0 } },
   { n: '🧰 Gato Fazendeiro', look: { fur: '#c9793d', fur2: '#f5f1e8', pattern: 3, eyes: '#58c26a', hat: 4, acc: 0, age: 0, outfit: 7, laser: 0 } }
 ];
-export const SPECIAL_SKINS = [...jenySkins,welli,birthday,
+export const SPECIAL_SKINS = [...jenySkins,welli,
   { id: 'astral', n: '✦ Guardião Astral', level: 100, fur: '#a99ee6', fur2: '#ebdfff', eyes: '#77f6ed', cloth: '#30275d', trim: '#a3aefa', glow: '#7df7e4' },
   { id: 'lua-vip', n: '☾ Coroa Lunar', admin: true, fur: '#e9bdde', fur2: '#fff1f9', eyes: '#ffa3d6', cloth: '#832d75', trim: '#ffc280', glow: '#ffa1d6' },
   { id: 'eclipse-vip', n: '◆ Eclipse Real', admin: true, fur: '#292540', fur2: '#7e466d', eyes: '#ff6ca8', cloth: '#231a39', trim: '#985ed6', glow: '#ff7396' }
@@ -73,7 +73,7 @@ export function defaultLook(seed) {
 export function cleanLook(l) {
   const d = defaultLook(0.3); l = l || {};
   const hex = (v, f) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : f);
-  return { fur: hex(l.fur, d.fur), fur2: hex(l.fur2, d.fur2), pattern: clamp(l.pattern | 0, 0, PATTERNS.length - 1), eyes: hex(l.eyes, d.eyes), hat: clamp(l.hat | 0, 0, HATS.length - 1), acc: clamp(l.acc | 0, 0, 11), age: clamp(l.age | 0, 0, 2), outfit: clamp(l.outfit | 0, 0, OUTFITS.length - 1), laser: clamp(l.laser | 0, 0, LASERS.length - 1), inf: l.inf ? 1 : 0, angel: l.angel ? 1 : 0, skin: rewardFor(l.skin) || SPECIAL_SKINS.some((s) => s.id === l.skin) ? l.skin : '', modelStyle: CAT_MODEL_STYLES.some((style) => style.id === l.modelStyle) ? l.modelStyle : 'sculpt' };
+  return { fur: hex(l.fur, d.fur), fur2: hex(l.fur2, d.fur2), pattern: clamp(l.pattern | 0, 0, PATTERNS.length - 1), eyes: hex(l.eyes, d.eyes), hat: clamp(l.hat | 0, 0, HATS.length - 1), acc: clamp(l.acc | 0, 0, 11), age: clamp(l.age | 0, 0, 2), outfit: clamp(l.outfit | 0, 0, OUTFITS.length - 1), laser: clamp(l.laser | 0, 0, LASERS.length - 1), inf: l.inf ? 1 : 0, angel: l.angel ? 1 : 0, skin: rewardFor(l.skin) || (l.skin===birthday.id || SPECIAL_SKINS.some((s) => s.id === l.skin)) ? l.skin : '', modelStyle: CAT_MODEL_STYLES.some((style) => style.id === l.modelStyle) ? l.modelStyle : 'sculpt' };
 }
 
 const _c = new THREE.Color();
@@ -226,7 +226,7 @@ function classicAngelGeos() {
 }
 export function buildCatGeometry(look, extra) {
   const burnt = !!(extra && extra.burnt); look = cleanLook(look);
-  const special = SPECIAL_SKINS.find((s) => s.id === look.skin);
+  const special = look.skin===birthday.id ? birthday : SPECIAL_SKINS.find((s) => s.id === look.skin);
   const award=rewardFor(look.skin);
   const angel = !!look.angel && !special && !award;
   if(award)look={...look,fur:award.fur,fur2:award.fur2,eyes:award.fur2,pattern:1,hat:award.hat,

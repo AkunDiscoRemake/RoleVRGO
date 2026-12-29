@@ -30,7 +30,7 @@ for(const [id,,,fx] of shows)for(const name of fx){
 }
 export const admin = {
   is: false, ids: new Set(), effects: {}, event: null, ch: null, seen: new Set(), log: [], banned: new Set(), reports: null, bans: null,
-  async login(pw, jeny = false) { const r = await net.rpc(jeny ? 'rv_admin_login_jeny' : 'rv_admin_login', { p_password: pw }); if (r && r.ok) { this.is = true; this.ids.add(net.id); emit('admin'); } return r || { ok: false }; },
+  async login(pw, jeny = false, kayran = false) { const r = await net.rpc(kayran ? 'rv_admin_login_kayran' : jeny ? 'rv_admin_login_jeny' : 'rv_admin_login', { p_password: pw }); if (r && r.ok) { this.is = true; this.ids.add(net.id); emit('admin'); } return r || { ok: false }; },
   refreshIds() {
     if (!net.online || Date.now() < (this.nextIdRefresh || 0)) return;
     this.nextIdRefresh = Date.now() + 3000;

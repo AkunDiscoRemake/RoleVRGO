@@ -1,5 +1,7 @@
+import {missingYork} from './yorkilly.js';
 import {tideCast,tideMenu} from './tide.js';
 import {arcade,arcadeTick,danceMenu} from './arcade.js';
+import {kaitunPanel} from './kaitun.js';
 import {central} from './adminHub.js';
 import {natal,buyNatal,missing,price as natalPrice} from './natal.js';
 import {crystalSkins,buyCrystal,crystalPrice} from './crystal.js';
@@ -217,7 +219,7 @@ export const ui = {
       row(1, 'Roupa', OUTFITS[L.outfit | 0], null, () => { L.outfit = ((L.outfit | 0) + OUTFITS.length - 1) % OUTFITS.length; this._look(); }, () => { L.outfit = ((L.outfit | 0) + 1) % OUTFITS.length; this._look(); });
       row(2, 'Olhos de laser', LASERS[L.laser | 0][0], null, () => { L.laser = ((L.laser | 0) + LASERS.length - 1) % LASERS.length; this._look(); }, () => { L.laser = ((L.laser | 0) + 1) % LASERS.length; this._look(); });
       this.qrow(3, '✨ Avatares prontos', 'Família, escola, Trio da Ceia 🎄...', () => { this.page = 'q_presets'; this.scroll = 0; }, { bg: '#3a9a5a' });
-      this.qrow(4, '✏ Nome: ' + S.name, null, () => this.keyboard('Seu nome', S.name, 16, (t) => { if ((/^hark/i.test(t.trim()) || /^jeny$/i.test(t.trim())) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'q_avatar'), { bg: '#33355a', fs: 17 });
+      this.qrow(4, '✏ Nome: ' + S.name, null, () => this.keyboard('Seu nome', S.name, 16, (t) => { if ((/^hark/i.test(t.trim()) || /^(jeny|kayran_ogustini)$/i.test(t.trim())) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'q_avatar'), { bg: '#33355a', fs: 17 });
       return; }
     this.qpager(2, 1);
     row(3, 'Padrão', PATTERNS[L.pattern], null, () => { L.pattern = (L.pattern + PATTERNS.length - 1) % PATTERNS.length; this._look(); }, () => { L.pattern = (L.pattern + 1) % PATTERNS.length; this._look(); });
@@ -339,7 +341,7 @@ export const ui = {
   goHome() { if (home.goMine(G)) this.hide(); },
   p_q_travel() {
     this.qhead('🗺 Viajar');
-    const maps = MAP_ORDER.filter((id) => id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || id === 'tide' || S.d.maps.indexOf(id) >= 0);
+    const maps = MAP_ORDER.filter((id) => id==='yorkilly'?!missingYork().length:id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || id === 'tide' || S.d.maps.indexOf(id) >= 0);
     const ids = ['home', 'granny', ...maps.filter(id=>id!=='granny')], off = this.qpager(ids.length, 6);
     ids.slice(off, off + 6).forEach((id, i) => {
       if (id === 'home') this.qrow(i, '🏠 Ir para minha casa', home.mine() ? 'Você está aqui' : 'Toque para viajar', () => this.goHome(), { off: home.mine(), bg: '#3a9a5a' });
@@ -544,7 +546,7 @@ export const ui = {
   },
   p_map() {
     const ev = currentEvent(net.now()), shown = ev.active ? ev : eventInBlock(ev.block + 1); this.text(20,80,'Viagem rápida',{c:'#bfe6ff'}); this.btn(196,61,180,32,G.tide?'⚔ Safe / Hunting':'⚔ Maré',()=>{if(G.tide)this.page='q_tide';else{this.hide();G.travel('tide');}},{fs:16,bg:'#24716f'});
-    MAP_ORDER.forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || id === 'tide' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%9)*81,y=97+Math.floor(i/9)*55;
+    MAP_ORDER.filter(id=>id!=='yorkilly').forEach((id, i) => { const ok = id === 'village' || id === 'echoes' || id === 'granny' || id === 'terror' || id === 'tide' || S.d.maps.indexOf(id) >= 0, here = id === G.mapId; const x=20+(i%9)*81,y=97+Math.floor(i/9)*55;
       this.btn(x,y,77,51,'', () => { this.hide(); G.travel(id); }, { off: !ok || here, sel: here, fs: 13, bg: ev.active && ev.map === id ? '#a05cc8' : '#604abd' });
       const ctx=this.g, hue=(themes[id]||themes.village)[2];
       ctx.fillStyle='#'+hue.toString(16).padStart(6,'0');
@@ -565,7 +567,8 @@ export const ui = {
       if(G.mapId==='echoes') this.page='memories';
       else {this.hide();G.travel('echoes');}
     },{fs:16,bg:'#864287'});
-    this.text(20, 278, 'Mapas com 🔒 cinza: entre uma vez pelo portal na Vila para liberar.', { fs: 15, c: '#c7bee7', b: false });
+    const remaining=missingYork().length;
+    this.btn(20,264,726,30,remaining?'🔒 Yorkilly · Faltam '+remaining+' mapas · Ver próximos':'🕰 Yorkilly · Desafiar Stevenlly',()=>{if(!remaining)this.hide();G.travel('yorkilly')},{fs:16,bg:'#86462f'});
     const g = this.g; g.fillStyle = 'rgba(255,255,255,0.07)'; roundRect(g, 20, 296, W - 40, 150, 12); g.fill();
     this.text(34, 318, '🌟 ' + (ev.active ? 'Evento ativo: ' : 'Próximo evento: ') + shown.ev.n, { c: '#ffe070' });
     this.text(34, 344, MAPS[shown.map].name + (ev.active ? ' — termina em ' : ' — começa em ') + Math.ceil(ev.left / 60) + ' min', { fs: 17, b: false });
@@ -652,7 +655,7 @@ export const ui = {
       else this.text(W - 34, y + 21, '+' + a.c + ' 💰 + skin', { a: 'right', fs: 16 }); });
   },
   p_profile() {
-    const d = S.d, L = S.look; this.text(20, 80, S.name + ' — Nível ' + d.level + ' · ' + S.title(), { fs: 24 }); this.btn(560, 62, 188, 36, '✏ Mudar nome', () => this.keyboard('Seu nome', S.name, 16, (t) => { if ((/^hark/i.test(t.trim()) || /^jeny$/i.test(t.trim())) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'profile'), { bg: '#33355a', fs: 16 });
+    const d = S.d, L = S.look; this.text(20, 80, S.name + ' — Nível ' + d.level + ' · ' + S.title(), { fs: 24 }); this.btn(560, 62, 188, 36, '✏ Mudar nome', () => this.keyboard('Seu nome', S.name, 16, (t) => { if ((/^hark/i.test(t.trim()) || /^(jeny|kayran_ogustini)$/i.test(t.trim())) && !admin.is) { S.toast('Nome reservado ao admin', '#ff9a8a'); return; } S.name = t.trim() || S.name; S.touch(); G.pushMeta(); emit('saveNow'); }, 'profile'), { bg: '#33355a', fs: 16 });
     this.bar(20, 100, 520, 18, d.xp / S.xpNeed(), '#67e2ff'); this.text(552, 109, d.xp + '/' + S.xpNeed() + ' XP', { fs: 15 });
     this.text(20, 136, 'Profissão: ' + (d.prof ? PROFS[d.prof].icon + ' ' + PROFS[d.prof].n : 'nenhuma (fale com o Mestre Ofício na Vila)') + '   |   Código de amigo: ' + (net.friendCode || '—'), { fs: 15, c: '#bfe6ff', max: W - 40 });
     const sw = (y, label, list, key) => { this.text(20, y + 17, label, { fs: 16 }); list.forEach((c, i) => { const x = 130 + i * 50; const g = this.g; if (L[key] === c) { g.fillStyle = '#fff'; roundRect(g, x - 3, y - 3, 46, 40, 9); g.fill(); } g.fillStyle = c; roundRect(g, x, y, 40, 34, 7); g.fill(); this.widgets.push({ x, y, w: 40, h: 34, cb: () => { L[key] = c; this._look(); } }); }); };
@@ -801,10 +804,11 @@ export const ui = {
     if (!admin.is) { this.page = 'map'; return; }
     const a = this.adm || (this.adm = { sub: 'hub', tgt: 'all', dur: 120, qty: 5, boss: false, ip: 0 }), mk = G.def.netKey || G.mapId;
     const done = (p) => p.then((e) => { this.msg = e || '✔ Enviado'; this.dirty = true; });
-    [['hub','⚡ Central'], ['msg', '📢 Mensagem'], ['spawn', '🎁 Spawnar'], ['fx', '✨ Efeitos'], ['ev', '🎉 Eventos'], ['pl', '👥 Jogadores'], ['rep', '🚩 Denúncias' + (admin.reports && admin.reports.length ? ' (' + admin.reports.length + ')' : '')], ['ban', '⛔ Banidos']].forEach((t, i) => this.btn(20 + i * 91, 62, 88, 36, t[1], () => { a.sub = t[0]; if(a.hub)a.hub.ask=null; this.scroll = 0; this.msg = ''; if (t[0] === 'rep') admin.loadReports(); if (t[0] === 'ban') admin.loadBans(); }, { sel: a.sub === t[0], bg: '#5a4510', fs: 13 }));
+    [['hub','Central'],['auto','Kaitun'], ['msg', '📢 Mensagem'], ['spawn', '🎁 Spawnar'], ['fx', '✨ Efeitos'], ['ev', '🎉 Eventos'], ['pl', '👥 Jogadores'], ['rep', '🚩 Denúncias' + (admin.reports && admin.reports.length ? ' (' + admin.reports.length + ')' : '')], ['ban', '⛔ Banidos']].forEach((t, i) => this.btn(20 + i * 81, 62, 79, 36, t[1], () => { a.sub = t[0]; if(a.hub)a.hub.ask=null; this.scroll = 0; this.msg = ''; if (t[0] === 'rep') admin.loadReports(); if (t[0] === 'ban') admin.loadBans(); }, { sel: a.sub === t[0], bg: '#5a4510', fs: 13 }));
     const T = (y) => { this.text(20, y + 18, 'Alvo:', { fs: 16, c: '#ffd76a' }); [['me', '🙋 Só eu'], ['map', '🗺 Este mapa'], ['all', '🌍 Todo mundo']].forEach((o, i) => this.btn(80 + i * 140, y, 134, 36, o[1], () => { a.tgt = o[0]; }, { sel: a.tgt === o[0], bg: '#33355a', fs: 15 })); };
     const D = (y, x0) => { this.text(x0, y + 18, 'Duração:', { fs: 16, c: '#ffd76a' }); [[30, '30 s'], [120, '2 min'], [300, '5 min'], [600, '10 min']].forEach((o, i) => this.btn(x0 + 84 + i * 76, y, 72, 36, o[1], () => { a.dur = o[0]; }, { sel: a.dur === o[0], bg: '#33355a', fs: 15 })); };
     const target = () => (a.tgt === 'all' ? 'all' : 'map:' + mk);
+    if(a.sub==='auto'){kaitunPanel(this,G);return;}
     if(a.sub==='hub'){central(this,G,a,mk);return;}
     if (a.sub === 'msg') {
       this.text(20, 120, 'Mensagem global: aparece em faixa dourada no topo da visão de todos os jogadores online.', { fs: 15, b: false, c: '#dde', max: W - 40 });

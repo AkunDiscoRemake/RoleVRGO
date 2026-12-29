@@ -251,7 +251,8 @@ $('newPriv').onclick = async () => { if (!net.online || mapLoading) return; try 
 
 // nome "hark" é reservado ao admin: pede a senha uma vez; depois o aparelho fica registrado no servidor
 const isJeny = () => /^jeny$/i.test(($('name').value || '').trim());
-const isReservedAdmin = () => isJeny() || /^hark/i.test(($('name').value || '').trim());
+const isKayran = () => /^kayran_ogustini$/i.test($('name').value.trim());
+const isReservedAdmin = () => isKayran() || isJeny() || /^hark/i.test(($('name').value || '').trim());
 function refreshAdm() { $('admRow').style.display = isReservedAdmin() && !admin.is ? 'block' : 'none'; }
 $('name').addEventListener('input', refreshAdm);
 $('admUnlock').onclick = () => gate();
@@ -260,7 +261,7 @@ async function gate() {
   const m = $('admMsg'); if (!net.online) { m.textContent = 'Sem conexão com o servidor: não dá para entrar como admin agora.'; return false; }
   const pw = $('admPw').value; if (!pw) { m.textContent = 'Digite a senha de admin, ou escolha outro nome.'; $('admPw').focus(); return false; }
   m.textContent = 'Conferindo...';
-  try { const r = await admin.login(pw, isJeny()); if (r.ok) { m.textContent = '✔ Admin confirmado neste aparelho'; $('admPw').value = ''; refreshAdm(); buildSpecialSkins(); setPreview(); return true; } m.textContent = r.wait ? 'Muitas tentativas. Espere 15 minutos.' : 'Senha incorreta ou aparelho diferente.'; return false; }
+  try { const r = await admin.login(pw, isJeny(), isKayran()); if (r.ok) { m.textContent = '✔ Admin confirmado neste aparelho'; $('admPw').value = ''; refreshAdm(); buildSpecialSkins(); setPreview(); return true; } m.textContent = r.wait ? 'Muitas tentativas. Espere 15 minutos.' : 'Senha incorreta ou aparelho diferente.'; return false; }
   catch (e) { m.textContent = /rv_admin|PGRST202|schema cache/.test(e.message || '') ? 'O banco ainda não tem o admin (rode supabase/admin.sql).' : 'Erro: ' + (e.message || e); return false; }
 }
 function start(map = null) {

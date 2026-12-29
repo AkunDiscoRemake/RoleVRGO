@@ -1,3 +1,5 @@
+import {kaitunTick} from './kaitun.js';
+import {lockedYork} from './yorkilly.js';
 import { receiveStory, sendHit } from './coop.js';
 import {tideNet,tideKill} from './tide.js';
 import {funTick} from './arcade.js';
@@ -100,7 +102,7 @@ export const G = {
   },
 
   // ================= carregamento de mapa =================
-  travel(id) { if (this.pending || (!MAPS[id] && id !== 'custom' && id !== 'home') || (id === this.mapId && id !== 'home')) return; this.pending = id; this.fade = 0.001; play('portal', 0.6); },
+  travel(id) { if(lockedYork(id))return; if (this.pending || (!MAPS[id] && id !== 'custom' && id !== 'home') || (id === this.mapId && id !== 'home')) return; this.pending = id; this.fade = 0.001; play('portal', 0.6); },
   peerSkin(id, meta) {
     const wanted = meta.look && meta.look.skin;
     if (!wanted) return '';
@@ -120,6 +122,7 @@ export const G = {
     this.evT = 0;
   },
   loadMap(id, keep) {
+    if(lockedYork(id))id="village";
     this.choreo=null; this.trackBoost = 0;
     const scene = this.scene; if (id !== 'nuke' || !keep) infect.leave(); if (id !== 'gp' || !keep) gp.leave(); this.modeLabel = ''; if (id !== 'track' && mounts.rented) { mounts.rented = null; emit('meta'); } this._disposeMap();
     const def = id === 'custom' ? this.customDef : id === 'home' ? this.homeDef : MAPS[id], w = new World(scene, def.size); w.surface = def.surface; w.theme = themes[id]; this.sky.theme = w.theme; this.sky.domeT = 0;
@@ -132,7 +135,7 @@ export const G = {
     E.dummy = (x, z) => E.dummies.push({ x, z }); E.zone = (type, x, z, r) => E.zones.push({ type, x, z, r }); E.lamp = (x, y, z, c) => E.lamps.push({ x, y, z, c: c || 0xffd890 });
     E.sign = (text, x, y, z) => E.signs.push({ text, x, y, z }); E.board = (x, z, yaw) => E.boards.push({ x, z, yaw }); E.spring = (x, z, p) => E.springs.push({ x, z, p }); E.enemies = []; E.enemy = (type, x, z, boss) => E.enemies.push({ type, x, z, boss }); E.schools = []; E.school = (x, y, z, r, n) => E.schools.push({ x, y, z, r, n }); E.bubbleN = 0; E.bubbles = (n) => { E.bubbleN = n; }; E.rainbow = (x, z, r) => { E.rb = { x, z, r }; }; E.trees = []; E.tree = (x, z, model) => E.trees.push({ x, z, model: model || 'nature/tree_default' }); E.falls = []; E.waterfall = (x, y1, z, y0, wd) => E.falls.push({ x, y1, z, y0, wd });
     def.build(w, E, rng(hashStr(id)));
-    if (!def.custom && !def.home && id!=='granny' && id!=='terror' && id!=='tide') decorate(weather.seasonNow(), id, w, E); // Natal, Halloween, Ano Novo
+    if (!def.custom && !def.home && id!=='granny' && id!=='terror' && id!=='tide' && id!=='yorkilly') decorate(weather.seasonNow(), id, w, E); // Natal, Halloween, Ano Novo
     w.swim = !!def.swim; matU.uTiles.value = id === 'pool' ? 1 : 0; matU.uGloss.value = id === 'pool' ? 0.6 : id === 'neon' ? 0.85 : id === 'aero' || (def.custom && def.sky[0] === 0x4cc6ff) ? 1 : 0; matU.uCaust.value = def.swim ? 1 : 0;
     this.mapJt = net.online && net.now ? net.now() : Date.now(); /* hora de entrada no mapa: o mais antigo hospeda os Scripts */
     this.world = w; this.E = E; this.def = def; this.mapId = id; this.baseGloss = matU.uGloss.value;
@@ -465,7 +468,7 @@ export const G = {
     const tp = P.tp; this.tpBall.visible = this.tpArc.visible = tp.show; if (tp.show) { this.tpBall.position.set(tp.x, tp.y + 0.22 + Math.sin(this.time * 6) * 0.04, tp.z); this.tpBall.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.geometry.setDrawRange(0, tp.n); this.tpArc.geometry.attributes.position.needsUpdate = true; }
     // passos
     if (P.grounded && P.speed > 1 && !P.wasTouching) { this.stepT -= dt * P.speed; if (this.stepT <= 0) { this.stepT = 2.2; if (P.speed > 3 && !P.inWater && perf.particles >= 0.5) this.fx.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, { snow: 0xffffff, sand: 0xe8d098 }[W.surface] || 0xbcae90, 2, 0.8, 3); play(P.inWater ? 'splash' : this.E.aero && P.pos.y > 1.9 && Math.hypot(P.pos.x, P.pos.z) < 44 ? 'glass' : W.surface === 'snow' ? 'step_snow' : W.surface === 'stone' ? 'step_stone' : 'step_grass', 0.22); } }
-    this._interact(dt, now); this._npcs(dt); this._enemies(dt); this._self(dt); this._remotes(dt); mounts.update(dt); jobs.update(dt); this._fishing(dt); this._events(dt, now); updateChallenge(this, dt, now);
+    this._interact(dt, now); this._npcs(dt); this._enemies(dt); kaitunTick(this); this._self(dt); this._remotes(dt); mounts.update(dt); jobs.update(dt); this._fishing(dt); this._events(dt, now); updateChallenge(this, dt, now);
     // mãos + sombras em lote
     const hp = this.hands; hp.begin(); const fur = this.burntT > 0 ? '#2a2420' : this.infFur || S.look.fur;
     for (let i = 0; i < 2; i++) { const h = P.hands[i]; hp.hand(h.pos.x, h.pos.y, h.pos.z, HAND_R, P.block ? '#ffd0a0' : this.pawColor || rewardFor(S.look.skin)?.fur || fur, S.look.skin, P.bodyYaw, i); }
@@ -706,7 +709,7 @@ export const G = {
   spawnEnemy(type, x, z, boss, form=null) {
     const base = ENEMIES[type]; if (!base || !this.world) return null; const w = this.world; x = clamp(x, -w.half + 4, w.half - 4); z = clamp(z, -w.half + 4, w.half - 4);
     const def = boss ? Object.assign({}, base, { n: BOSS_NAMES[type], s: base.s * 1.9, hp: base.hp * 6, dmg: Math.round(base.dmg * 1.6), sp: base.sp * 0.9, xp: base.xp * 8, coins: [base.coins[0] * 8, base.coins[1] * 8] }) : base;
-    const mesh = new THREE.InstancedMesh(form===null?monster(type,boss):storyForm(form), instMat, 1); mesh.frustumCulled = false; mesh.castShadow = true; const tc = form!==null?[1,1,1]:base.tint || [1, 1, 1]; mesh.setColorAt(0, _col.setRGB(tc[0], tc[1], tc[2])); this.scene.add(mesh); this.objs.push(mesh);
+    const mesh = new THREE.InstancedMesh(form===null?monster(type,boss):form?.isBufferGeometry?form:storyForm(form), instMat, 1); mesh.frustumCulled = false; mesh.castShadow = true; const tc = form!==null?[1,1,1]:base.tint || [1, 1, 1]; mesh.setColorAt(0, _col.setRGB(tc[0], tc[1], tc[2])); this.scene.add(mesh); this.objs.push(mesh);
     const e = { type, x, z, boss, def, tc, rg: boss ? 1.8 : 1, mesh, i: 0, hx: x, hz: z, y: w.heightAt(x, z), hp: def.hp, state: 'idle', st: 0, t: 0, ry: Math.random() * 6.28, ph: 0, tx: x, tz: z, flash: 0, kx: 0, kz: 0, temp: true };
     setInst(mesh, 0, e.x, e.y, e.z, def.s, e.ry); this.enemies.push(e); return e;
   },
