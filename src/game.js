@@ -79,6 +79,23 @@ function portalMaterial() {
   return material;
 }
 
+let nextVirada=0,claiming=false
+async function checkVirada(game){
+ if(!net.online||claiming||S.d.virada27||game.time<nextVirada)return
+ const now=net.now(),start=Date.UTC(2027,0,1,3),end=start+17*3600000
+ if(now<start){nextVirada=game.time+Math.min(10,(start-now)/1000);return}
+ const profile=S.d
+ claiming=true
+ nextVirada=game.time+5
+ try{
+  const owned=await net.rpc('rv_virada27_claim')
+  if(profile!==S.d)return
+  if(owned===true){
+   profile.virada27=true;S.touch();emit('saveNow');game.pushMeta()
+   S.toast('🌟 Você ganhou Virada 2027 da Jeny! Veja as skins especiais.')
+  }else if(now>=end)nextVirada=Infinity
+ }catch{nextVirada=game.time+3}finally{claiming=false}
+}
 export const G = {
   drops: [], tChests: [], admT: 0, adminLabel: '',
   props: new Map(), propSeq: 0, fireT: 0, enemies: [], tool: 0,
@@ -107,7 +124,7 @@ export const G = {
     const wanted = meta.look && meta.look.skin;
     if (!wanted) return '';
     if (meta.admin && !admin.ids.has(id)) admin.refreshIds();
-    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id), [meta.award],meta.crystal===true,meta.natal===true);
+    meta.look.skin = allowedSkin(wanted, meta.level | 0, admin.ids.has(id), [meta.award],meta.crystal===true,meta.natal===true,meta.virada27===true);
     return wanted;
   },
   practiceEvent(ev) {
@@ -274,7 +291,7 @@ export const G = {
   // liga/desliga a forma de Gato-Anjo (só nível 100+)
   setAngel(on) { if (on && !S.d.angel.got) return; S.d.angel.on = on ? 1 : 0; S.look.angel = S.angelOn() ? 1 : 0; emit('look'); emit('meta'); S.touch(); },
   keyboard() { if (!S.angelOn()) return; const n = this.time; if (n - (this._kbT || -9) < 3) return; this._kbT = n; keyboardTune(1); if (net.online) net.send('kbd', {}); const p = this.player.pos; this.fx.burst(p.x, p.y + 1, p.z, 0xffe28a, 20, 2, 1.5); S.toast('🎹🎶', '#ffe28a'); },
-  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, crystal:!!S.d.crystal, natal:S.d.natal===true, award: S.d.ach.find(a=>a===rewardFor(S.look.skin)?.ach) || '', level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
+  pushMeta() { net.setMeta({ name: /^hark/i.test(S.name) && !admin.is ? 'Gato' : S.name, look: S.look, crystal:!!S.d.crystal, natal:S.d.natal===true, virada27:S.d.virada27===true, award: S.d.ach.find(a=>a===rewardFor(S.look.skin)?.ach) || '', level: S.d.level, sid: this.sid, pet: S.d.pet, admin: admin.is ? 1 : 0, prof: S.d.prof, party: net.partyCode, fc: net.friendCode, held: S.d.hand, vc: voice.on ? 1 : 0, mic: voice.mic ? 1 : 0, mount: mounts.cur() ? mounts.cur().id : '', job: S.d.job || '', sir: jobs.siren ? 1 : 0 , jt: this.mapJt || 0}); },
 
   // ================= eventos de rede e de jogo =================
   _bindEvents() {
@@ -293,7 +310,7 @@ export const G = {
     on('party', () => { this.remotes.forEach((r) => { r.av.tagColor = this._tagColor(r.id, r.meta); r.av.drawTag(); }); });
     on('inbox', (m) => this._inbox(m));
     on('admins', () => this.remotes.forEach((r) => {
-      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id), [r.meta.award],r.meta.crystal===true,r.meta.natal===true);
+      const skin = allowedSkin(r.skinRequested, r.meta.level | 0, admin.ids.has(r.id), [r.meta.award],r.meta.crystal===true,r.meta.natal===true,r.meta.virada27===true);
       if (r.meta.look && r.av.look.skin !== skin) {
         r.meta.look.skin = skin;
         r.av.setLook({ ...r.meta.look, inf: r.av.look.inf });
@@ -468,7 +485,7 @@ export const G = {
     const tp = P.tp; this.tpBall.visible = this.tpArc.visible = tp.show; if (tp.show) { this.tpBall.position.set(tp.x, tp.y + 0.22 + Math.sin(this.time * 6) * 0.04, tp.z); this.tpBall.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.material.color.setHex(tp.valid ? 0x60e8ff : 0xff5050); this.tpArc.geometry.setDrawRange(0, tp.n); this.tpArc.geometry.attributes.position.needsUpdate = true; }
     // passos
     if (P.grounded && P.speed > 1 && !P.wasTouching) { this.stepT -= dt * P.speed; if (this.stepT <= 0) { this.stepT = 2.2; if (P.speed > 3 && !P.inWater && perf.particles >= 0.5) this.fx.burst(P.pos.x, P.pos.y + 0.05, P.pos.z, { snow: 0xffffff, sand: 0xe8d098 }[W.surface] || 0xbcae90, 2, 0.8, 3); play(P.inWater ? 'splash' : this.E.aero && P.pos.y > 1.9 && Math.hypot(P.pos.x, P.pos.z) < 44 ? 'glass' : W.surface === 'snow' ? 'step_snow' : W.surface === 'stone' ? 'step_stone' : 'step_grass', 0.22); } }
-    this._interact(dt, now); this._npcs(dt); this._enemies(dt); kaitunTick(this); this._self(dt); this._remotes(dt); mounts.update(dt); jobs.update(dt); this._fishing(dt); this._events(dt, now); updateChallenge(this, dt, now);
+    this._interact(dt, now); this._npcs(dt); this._enemies(dt); kaitunTick(this); checkVirada(this); this._self(dt); this._remotes(dt); mounts.update(dt); jobs.update(dt); this._fishing(dt); this._events(dt, now); updateChallenge(this, dt, now);
     // mãos + sombras em lote
     const hp = this.hands; hp.begin(); const fur = this.burntT > 0 ? '#2a2420' : this.infFur || S.look.fur;
     for (let i = 0; i < 2; i++) { const h = P.hands[i]; hp.hand(h.pos.x, h.pos.y, h.pos.z, HAND_R, P.block ? '#ffd0a0' : this.pawColor || rewardFor(S.look.skin)?.fur || fur, S.look.skin, P.bodyYaw, i); }

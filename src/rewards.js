@@ -42,7 +42,8 @@ export const rewards = ACHIEVEMENTS.map(a=>{
   const [fur,detail,hat,outfit,kind]=designs[a.id].split(' ');
   return {id:'award_'+a.id,ach:a.id,n:a.n,fur:'#'+fur,fur2:'#'+detail,hat:+hat,outfit:+outfit,kind};
 });
-const byId=new Map([...rewards,...crystalSkins,...natal].map(r=>[r.id,r]));
+export const virada={id:'virada27',n:'🌟 Virada 2027 · Jeny',kind:'virada',fur:'#454060',fur2:'#ffda09',hat:0,outfit:0};
+const byId=new Map([virada,...rewards,...crystalSkins,...natal].map(r=>[r.id,r]));
 export const rewardFor=id=>byId.get(id);
 
 // As peças seguem a animação do tronco. Todos os enfeites entram na mesma malha do gato.

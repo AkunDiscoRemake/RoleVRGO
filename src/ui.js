@@ -1,6 +1,7 @@
 import {missingYork} from './yorkilly.js';
 import {tideCast,tideMenu} from './tide.js';
 import {arcade,arcadeTick,danceMenu} from './arcade.js';
+import {virada} from './rewards.js';
 import {kaitunPanel} from './kaitun.js';
 import {central} from './adminHub.js';
 import {natal,buyNatal,missing,price as natalPrice} from './natal.js';
@@ -236,11 +237,11 @@ export const ui = {
     this.qhead('Skins especiais');
     this.btn(224, 14, 70, 38, '◀', () => { this.page = 'q_avatar'; this.scroll = 1; }, { bg: '#33355a' });
     this.qrow(0, 'Visual normal', null, () => { S.look.skin = ''; this._look(); }, { sel: !S.look.skin, bg: '#33355a' });
-    const list=[...SPECIAL_SKINS,...rewards.filter(r=>S.d.ach.includes(r.ach))];
+    const list=[...(S.d.virada27?[virada]:[]),...SPECIAL_SKINS,...rewards.filter(r=>S.d.ach.includes(r.ach))];
     const offset=this.qpager(list.length,5);
     list.slice(offset,offset+5).forEach((skin, index) => {
-      const available = skin.ach || canWearSkin(skin, S.d.level, admin.is);
-      this.qrow(index + 1, skin.n, skin.jeny!=null ? 'Criada por Jeny · Grátis' : skin.free ? (skin.id==='wellidev'?'WelliDev · Grátis':'Aniversário do RoleVRGO · Grátis') : skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
+      const available = skin===virada || skin.ach || canWearSkin(skin, S.d.level, admin.is);
+      this.qrow(index + 1, skin.n, skin===virada?'Exclusiva de Ano Novo · Jeny':skin.jeny!=null ? 'Criada por Jeny · Grátis' : skin.free ? (skin.id==='wellidev'?'WelliDev · Grátis':'Aniversário do RoleVRGO · Grátis') : skin.ach ? '🏆 Conquista' : skin.admin ? 'Exclusiva para administradores' : 'Desbloqueia no nível 100', () => { S.look.skin = skin.id; this._look(); }, { off: !available, sel: S.look.skin === skin.id, bg: '#5a438e' });
     });
     this.btn(224,414,154,43,'◆ Crystal',()=>{this.page='q_crystal';this.scroll=0;},{bg:'#8342cd',fs:17});
     this.btn(386,414,158,43,'🎄 Pack Natal',()=>{this.page='q_natal';this.scroll=0;this.altNatal=false;},{bg:'#197054',fs:17});
@@ -666,7 +667,7 @@ export const ui = {
     CAT_MODEL_STYLES.forEach((style, i) => this.btn(174 + i * 142, 411, 136, 36, style.name, () => { L.modelStyle = style.id; this._look(); }, { sel: L.modelStyle === style.id, bg: '#33355a', fs: 16 }));
     const s = d.stats; this.text(20, 475, 'Minérios ' + (s.mine || 0) + ' · Golpes ' + (s.hit || 0) + ' · Vitórias ' + (s.ko || 0) + ' · Peixes ' + (s.fish || 0) + ' · Baús ' + (s.chest || 0) + ' · Segredos ' + d.secrets.length, { fs: 15, c: '#9cf09c' });
   },
-  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal,S.d.natal); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
+  _look() { S.look.skin = allowedSkin(S.look.skin, S.d.level, admin.is, S.d.ach,S.d.crystal,S.d.natal,S.d.virada27); S.touch(); store.set('look', S.look); G.pushMeta(); emit('look'); emit('saveNow'); }, // guarda também no aparelho: o lobby abre com o visual de verdade
   p_emotes() {
     this.text(20,80,'Emotes e gestos',{c:'#bfe6ff',fs:18});this.btn(251,58,219,38,'🎶 Dança e rastros',()=>{this.page='q_dance';},{fs:16});this.btn(480,58,245,38,'🎮 Fliperama',()=>this.openArcade(),{bg:'#27786e',fs:18});
     EMOTES.forEach((e, i) => this.btn(40 + (i % 3) * 235, 100 + Math.floor(i / 3) * 58, 220, 52, e.icon + ' ' + e.name, () => { G.emote(e.id); this.hide(); }, { fs: 22, bg: '#604abd' }));

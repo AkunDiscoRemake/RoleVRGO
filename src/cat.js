@@ -1,4 +1,5 @@
 import {aeroCat,aeroPaw} from './aeroCat.js';
+import {nightCat,nightPaw} from './virada.js';
 import {storyForm,jenySkins} from './storyForms.js';
 import {welli,welliCat,skatePaw} from './welli.js';
 import {idlePose} from './idle.js';
@@ -52,7 +53,8 @@ export const SPECIAL_SKINS = [...jenySkins,welli,
   { id: 'eclipse-vip', n: '◆ Eclipse Real', admin: true, fur: '#292540', fur2: '#7e466d', eyes: '#ff6ca8', cloth: '#231a39', trim: '#985ed6', glow: '#ff7396' }
 ];
 export function canWearSkin(skin, level, isAdmin) { return skin.free || (skin.admin ? !!isAdmin : level >= skin.level); }
-export function allowedSkin(id, level, isAdmin, achievements, hasCrystal=false, hasNatal=false) {
+export function allowedSkin(id, level, isAdmin, achievements, hasCrystal=false, hasNatal=false,hasVirada=false) {
+  if(id==='virada27')return hasVirada===true?id:'';
   const award=rewardFor(id);
   if(award?.kind==='natal')return hasNatal===true?id:'';
   if(award?.kind==='crystal')return hasCrystal?id:'';
@@ -239,7 +241,7 @@ export function buildCatGeometry(look, extra) {
   const fur = rgb(look.fur), dark = rgb(look.fur, 0.72), f2 = rgb(look.fur2), pink = [236, 140, 160], eye = rgb(look.eyes), black = [30, 28, 34];
   const legC = pt === 2 ? rgb(look.fur2, 0.55) : fur, pawC = pt === 1 || pt === 5 ? f2 : pt === 2 ? rgb(look.fur2, 0.45) : dark;
   const NECK = [0, 0.74, 0];
-  if(special?.jeny!=null){
+  if(award?.kind==='virada'){nightCat(b,NECK,extra?.tracked)}else if(special?.jeny!=null){
     storyForm(special.jeny,b,extra?.tracked);
   }else if(special===welli){
     welliCat(b,NECK,extra?.tracked);
@@ -355,7 +357,7 @@ export function buildCatGeometry(look, extra) {
   else if (A === 10) { for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.475; b.box(0.045, 0.045, 0.045, Math.sin(a) * 0.19, 0.71 - Math.cos(a) * 0.03, -Math.cos(a) * 0.16, white, 0); } }
   else if (A === 11) { b.cone(0.05, 0.2, 5, -0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); b.cone(0.05, 0.2, 5, 0.2, 1.2, -0.12, [150, 30, 40], 1, NECK); }
   b.accW = 0;
-  if(award && award.kind!=='aeroCat' && award.kind!=='fisher' && award.kind!=='crystal' && award.kind!=='natal')adorn(b,award,rgb);
+  if(award && award.kind!=='virada' && award.kind!=='aeroCat' && award.kind!=='fisher' && award.kind!=='crystal' && award.kind!=='natal')adorn(b,award,rgb);
   if (special && special!==birthday && special!==welli && special.jeny==null) buildSpecialCostume(b, special, NECK, rgb);
   if (angel) { const g = new THREE.TorusGeometry(0.15, 0.022, 5, 16); g.rotateX(Math.PI / 2); g.translate(0, 1.36, -0.02); b.add(g, [255, 232, 120], 5, NECK); } // auréola brilhante
   if (burnt) { // ⚡ torrado: pelo arrepiado em espetos, olhos arregalados e brancos, fumacinha preta na boca
@@ -580,8 +582,8 @@ export class HandPool {
     this.mittens.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.mittens.count=this.mn=0;
     scene.add(this.mittens);
-    this.partyPaws=[false,true,false,true,false,true].map((side,i)=>{
-      const mesh=new THREE.InstancedMesh(i<2?partyPaw(side):i<4?aeroPaw(side):skatePaw(side),new THREE.MeshLambertMaterial({vertexColors:true}),max);
+    this.partyPaws=[false,true,false,true,false,true,false,true].map((side,i)=>{
+      const mesh=new THREE.InstancedMesh(i<2?partyPaw(side):i<4?aeroPaw(side):i<6?skatePaw(side):nightPaw(side),new THREE.MeshLambertMaterial({vertexColors:true}),max);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);return mesh;
     });
@@ -590,8 +592,8 @@ export class HandPool {
   begin() { this.n = 0; this.sn = 0; this.cn = 0; this.mn = 0; for(const mesh of this.partyPaws)mesh.count=0; }
   hand(x, y, z, r, color, skin, yaw=0, side=0) {
     if (this.n >= this.max) return;
-    if(skin===welli.id||skin===birthday.id||skin==='award_aero30'){
-      const mesh=this.partyPaws[(skin===welli.id?4:skin===birthday.id?0:2)+(side?0:1)];
+    if(skin==='virada27'||skin===welli.id||skin===birthday.id||skin==='award_aero30'){
+      const mesh=this.partyPaws[(skin==='virada27'?6:skin===welli.id?4:skin===birthday.id?0:2)+(side?0:1)];
       if(mesh.count<this.max)mesh.setMatrixAt(mesh.count++,this._m.makeRotationY(yaw).setPosition(x,y,z));
       return;
     }
